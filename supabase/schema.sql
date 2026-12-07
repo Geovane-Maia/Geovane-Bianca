@@ -43,6 +43,14 @@ create index if not exists photos_album_idx on public.photos (album_id);
 create index if not exists photos_taken_idx on public.photos (taken_on desc nulls last);
 create index if not exists albums_order_idx on public.albums (sort_order);
 
+-- ---------- permissões da API ----------
+-- Garante que o site consegue ler mesmo que a opção
+-- "Grant API access to new tables automatically" esteja desligada.
+grant usage on schema public to anon, authenticated;
+
+grant select on public.settings, public.albums, public.photos to anon;
+grant select, insert, update, delete on public.settings, public.albums, public.photos to authenticated;
+
 -- ---------- segurança (RLS) ----------
 alter table public.settings enable row level security;
 alter table public.albums   enable row level security;
