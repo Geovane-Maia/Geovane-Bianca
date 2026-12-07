@@ -612,6 +612,32 @@ h1, h2, h3 {
 .lightbox__nav--prev { margin-right: clamp(6px, 2vw, 26px); }
 .lightbox__nav--next { margin-left: clamp(6px, 2vw, 26px); }
 
+/* ---------------- Música de fundo ---------------- */
+.bg-music {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 120;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(28, 18, 12, 0.45);
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.25s, background 0.25s, border-color 0.25s;
+}
+.bg-music:hover { transform: translateY(-2px) scale(1.05); background: rgba(28, 18, 12, 0.6); }
+.bg-music:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(185, 154, 95, 0.25); }
+.bg-music.is-playing { background: rgba(120, 84, 40, 0.55); }
+.bg-music__play,
+.bg-music__pause { width: 22px; height: 22px; fill: currentColor; }
+.bg-music__pause { display: none; }
+
 /* ---------------- Toast ---------------- */
 .toast {
   position: fixed;

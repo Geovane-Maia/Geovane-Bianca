@@ -445,6 +445,145 @@ async function refreshData() {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Música de fundo (Web Audio — composição suave tocada no fundo)     */
+/* ------------------------------------------------------------------ */
+const bgMusic = {
+  ctx: null,
+  master: null,
+  playing: false,
+  timer: null,
+  base: 0,
+  evIdx: 0,
+  chordStart: 0,
+  chordEnd: 0,
+};
+
+const BG = {
+  loopDur: 32,
+  chords: [
+    { notes: [220, 329.63, 293.66, 196], melody: [[0, 1.0, 220], [2, 3.0, 329.63], [1, 5.0, 293.66], [3, 6.5, 196]] },
+    { notes: [174.61, 220, 261.63, 196], melody: [[0, 1.5, 174.61], [1, 3.5, 220], [2, 5.5, 261.63], [3, 7.0, 196]] },
+    { notes: [196, 261.63, 329.63, 246.94], melody: [[0, 1.0, 196], [2, 3.5, 329.63], [1, 5.0, 261.63], [3, 7.5, 246.94]] },
+    { notes: [164.81, 196, 261.63, 220], melody: [[0, 1.5, 164.81], [1, 4.0, 196], [2, 6.0, 261.63], [3, 7.5, 220]] },
+  ],
+  events: [],
+};
+
+BG.chords.forEach((c, i) => {
+  for (const ev of c.melody) BG.events.push({ t: i * 8 + ev[1], f: ev[2] });
+});
+
+function bgSchedulePad(ctx, master, notes, when, end) {
+  const g = ctx.createGain();
+  const peak = 0.5;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(peak, when + 2.5);
+  g.gain.setValueAtTime(peak, Math.max(end - 2, when + 0.1));
+  g.gain.exponentialRampToValueAtTime(0.0001, end);
+  const f = ctx.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 700;
+  f.Q.value = 0.4;
+  f.connect(g);
+  g.connect(master);
+  for (const n of notes) {
+    const o = ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.value = n;
+    const o2 = ctx.createOscillator();
+    o2.type = "sine";
+    o2.frequency.value = n * 2;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.55;
+    o.connect(g2);
+    o2.connect(g2);
+    g2.connect(f);
+    o.start(when);
+    o2.start(when);
+    o.stop(Math.max(end, when + 0.1));
+    o2.stop(Math.max(end, when + 0.1));
+  }
+}
+
+function bgPluck(ctx, master, f, when, end) {
+  const o = ctx.createOscillator();
+  o.type = "sine";
+  o.frequency.value = f;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(0.2, when + 0.05);
+  g.gain.setValueAtTime(0.2, Math.max(end - 0.05, when + 0.06));
+  g.gain.exponentialRampToValueAtTime(0.0001, end);
+  o.connect(g);
+  g.connect(master);
+  o.start(when);
+  o.stop(end);
+}
+
+function bgTick() {
+  if (!bgMusic.ctx) return;
+  const ctx = bgMusic.ctx;
+  const now = ctx.currentTime;
+  if (now >= bgMusic.base + BG.loopDur) {
+    bgMusic.base += BG.loopDur;
+    bgMusic.evIdx = 0;
+  }
+  const ev = BG.events[bgMusic.evIdx];
+  const start = bgMusic.base + ev.t;
+  if (now < start + 1.6) return;
+  bgPluck(ctx, bgMusic.master, ev.f, start, start + 1.6);
+  bgMusic.evIdx += 1;
+}
+
+function bgInit() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  const master = ctx.createGain();
+  master.gain.value = 0.2;
+  master.connect(ctx.destination);
+  bgMusic.ctx = ctx;
+  bgMusic.master = master;
+  bgMusic.playing = true;
+  bgMusic.base = ctx.currentTime + 0.6;
+  bgMusic.evIdx = 0;
+  bgMusic.chordStart = bgMusic.base;
+  bgMusic.chordEnd = bgMusic.chordStart + 8;
+  bgSchedulePad(ctx, master, BG.chords[0].notes, bgMusic.chordStart, bgMusic.chordEnd);
+  bgMusic.timer = setInterval(bgTick, 250);
+  bgMusic.ctx.resume();
+  bgSetPlaying(true);
+}
+
+function bgSetPlaying(p) {
+  bgMusic.playing = p;
+  const btn = $("#bgMusic");
+  btn.classList.toggle("is-playing", p);
+  btn.setAttribute("aria-pressed", p ? "true" : "false");
+  const play = btn.querySelector(".bg-music__play");
+  const pause = btn.querySelector(".bg-music__pause");
+  if (play) play.style.display = p ? "none" : "inline";
+  if (pause) pause.style.display = p ? "inline" : "none";
+}
+
+function bgToggle() {
+  if (bgMusic.playing) {
+    if (bgMusic.ctx) bgMusic.ctx.suspend();
+    bgSetPlaying(false);
+    return;
+  }
+  if (bgMusic.ctx) {
+    bgMusic.ctx.resume();
+  } else {
+    bgInit();
+    return;
+  }
+  bgSetPlaying(true);
+}
+
+bgSetPlaying(false);
+$("#bgMusic").addEventListener("click", () => bgToggle());
+
 boot();
 
 document.addEventListener("visibilitychange", refreshData);
