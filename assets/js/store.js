@@ -3,8 +3,8 @@
    - Supabase (nuvem) quando configurado em config.js
    - IndexedDB (local) como fallback / modo demonstração
    ============================================================ */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=3";
-import { prepareImage, uid } from "./utils.js?v=3";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=4";
+import { prepareImage, uid } from "./utils.js?v=4";
 
 const DEFAULT_SETTINGS = {
   names: "Geovane & Bianca",
@@ -164,17 +164,55 @@ const LocalBackend = {
 
   async listAlbums() {
     const all = await idbAll("albums");
+    const photos = await idbAll("photos");
     return all
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name))
-      .map((a) => ({
-        id: a.id, name: a.name, description: a.description || "",
-        coverUrl: a.coverBlob ? (urlCache.get("cover:" + a.id) || (() => {
-          const u = URL.createObjectURL(a.coverBlob);
-          urlCache.set("cover:" + a.id, u);
-          return u;
-        })()) : "",
-        sortOrder: a.sortOrder || 0, createdAt: a.createdAt || "",
-      }));
+      .map((a) => {
+        let coverUrl = "";
+        if (a.coverPhotoId) {
+          const p = photos.find((x) => x.id === a.coverPhotoId);
+          if (p?.thumbBlob || p?.blob) {
+            const key = "coverphoto:" + a.coverPhotoId;
+            coverUrl = urlCache.get(key) || (() => {
+              const u = URL.createObjectURL(p.thumbBlob || p.blob);
+              urlCache.set(key, u);
+              return u;
+            })();
+          }
+        }
+        if (!coverUrl && a.coverBlob) {
+          coverUrl = urlCache.get("cover:" + a.id) || (() => {
+            const u = URL.createObjectURL(a.coverBlob);
+            urlCache.set("cover:" + a.id, u);
+            return u;
+          })();
+        }
+        return {
+          id: a.id, name: a.name, description: a.description || "",
+          coverUrl, coverPhotoId: a.coverPhotoId || "",
+          sortOrder: a.sortOrder || 0, createdAt: a.createdAt || "",
+        };
+      });
+  },
+
+  async setAlbumCover(albumId, photo) {
+    const rec = await idbRun("albums", "readonly", (s) => s.get(albumId));
+    if (!rec) throw new Error("Álbum não encontrado");
+
+    const oldPhotoKey = "coverphoto:" + (rec.coverPhotoId || "");
+    const oldCoverKey = "cover:" + albumId;
+    if (urlCache.has(oldPhotoKey)) {
+      URL.revokeObjectURL(urlCache.get(oldPhotoKey));
+      urlCache.delete(oldPhotoKey);
+    }
+    if (urlCache.has(oldCoverKey)) {
+      URL.revokeObjectURL(urlCache.get(oldCoverKey));
+      urlCache.delete(oldCoverKey);
+    }
+
+    delete rec.coverBlob;
+    rec.coverPhotoId = photo?.id || "";
+    await idbPut("albums", rec);
   },
 
   async createAlbum({ name, description = "", coverFile = null }) {
@@ -199,11 +237,13 @@ const LocalBackend = {
     if (patch.description !== undefined) rec.description = patch.description.trim();
     if (coverFile === null) {
       delete rec.coverBlob;
+      delete rec.coverPhotoId;
       const u = urlCache.get("cover:" + id);
       if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
     } else if (coverFile) {
       const { blob } = await prepareImage(coverFile, 1400, 0.85);
       rec.coverBlob = blob;
+      delete rec.coverPhotoId;
       const u = urlCache.get("cover:" + id);
       if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
     }
@@ -256,6 +296,21 @@ const LocalBackend = {
       if (u.thumbUrl !== u.url) URL.revokeObjectURL(u.thumbUrl);
       urlCache.delete(id);
     }
+
+    // se a foto era capa de algum álbum, volta para "primeira foto"
+    const albums = await idbAll("albums");
+    for (const a of albums) {
+      if (a.coverPhotoId === id) {
+        delete a.coverPhotoId;
+        await idbPut("albums", a);
+      }
+    }
+    const coverKey = "coverphoto:" + id;
+    if (urlCache.has(coverKey)) {
+      URL.revokeObjectURL(urlCache.get(coverKey));
+      urlCache.delete(coverKey);
+    }
+
     await idbDel("photos", id);
   },
 
@@ -406,6 +461,21 @@ function makeSupabaseBackend(client) {
       }
     },
 
+    // Define a capa a partir de uma foto do álbum (ou null = usar a primeira foto)
+    async setAlbumCover(albumId, photo) {
+      const { data: old } = await client.from("albums").select("cover_path").eq("id", albumId).maybeSingle();
+
+      const upd = photo
+        ? { cover_url: photo.thumbUrl || photo.url, cover_path: "" }
+        : { cover_url: "", cover_path: "" };
+
+      const { error } = await client.from("albums").update(upd).eq("id", albumId);
+      if (error) throw error;
+
+      // se a capa antiga era um arquivo enviado só para capa, remove do storage
+      if (old?.cover_path) await client.storage.from(BUCKET).remove([old.cover_path]).catch(() => {});
+    },
+
     async deleteAlbum(id) {
       const { data: photos } = await client.from("photos").select("storage_path,thumb_path").eq("album_id", id);
       const { data: album } = await client.from("albums").select("cover_path").eq("id", id).maybeSingle();
@@ -482,7 +552,22 @@ function makeSupabaseBackend(client) {
     },
 
     async deletePhoto(id) {
-      const { data: row } = await client.from("photos").select("storage_path,thumb_path").eq("id", id).maybeSingle();
+      const { data: row } = await client
+        .from("photos")
+        .select("storage_path,thumb_path,url,thumb_url")
+        .eq("id", id)
+        .maybeSingle();
+
+      // se esta foto era a capa de algum álbum, volta para a primeira foto
+      if (row) {
+        const urls = [row.thumb_url, row.url].filter(Boolean);
+        if (urls.length) {
+          await client
+            .from("albums")
+            .update({ cover_url: "", cover_path: "" })
+            .in("cover_url", urls);
+        }
+      }
 
       // apaga a linha primeiro (se falhar, a foto continua visível e íntegra)
       const { error } = await client.from("photos").delete().eq("id", id);
@@ -554,6 +639,7 @@ export const Store = {
   listAlbums() { return this.backend.listAlbums(); },
   createAlbum(a) { return this.backend.createAlbum(a); },
   updateAlbum(id, p, c) { return this.backend.updateAlbum(id, p, c); },
+  setAlbumCover(id, photo) { return this.backend.setAlbumCover(id, photo); },
   deleteAlbum(id) { return this.backend.deleteAlbum(id); },
   listPhotos(f) { return this.backend.listPhotos(f); },
   createPhoto(p) { return this.backend.createPhoto(p); },

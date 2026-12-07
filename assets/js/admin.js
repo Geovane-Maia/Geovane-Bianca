@@ -1,5 +1,5 @@
-import { Store } from "./store.js?v=3";
-import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=3";
+import { Store } from "./store.js?v=4";
+import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=4";
 
 const state = {
   albums: [],
@@ -8,7 +8,8 @@ const state = {
   staged: [],
   editingPhoto: null,
   editingAlbum: null,
-  albumCoverClear: false,
+  albumCoverAction: "keep",
+  albumCoverPhoto: null,
   heroFile: null,
   settingsReady: false,
 };
@@ -494,20 +495,80 @@ $("#pmDelete").addEventListener("click", async () => {
 /* ------------------------------------------------------------------ */
 /* Modal de álbum                                                     */
 /* ------------------------------------------------------------------ */
+function currentCoverPhotoId(album) {
+  if (!album) return "";
+  if (album.coverPhotoId) return album.coverPhotoId;
+  if (!album.coverUrl) return "";
+  const p = state.photos.find(
+    (x) => x.albumId === album.id && (x.thumbUrl === album.coverUrl || x.url === album.coverUrl)
+  );
+  return p?.id || "";
+}
+
+function renderCoverChoices(album) {
+  const box = $("#amCoverChoices");
+  if (!album) return;
+  const photos = state.photos.filter((p) => p.albumId === album.id);
+  box.innerHTML = "";
+  if (!photos.length) {
+    box.innerHTML =
+      '<p class="cover-picker__empty">Este álbum ainda não tem fotos. Envie fotos para poder escolher a capa.</p>';
+    return;
+  }
+
+  const selectedId =
+    state.albumCoverAction === "photo"
+      ? state.albumCoverPhoto?.id || ""
+      : state.albumCoverAction === "auto" || state.albumCoverAction === "file"
+        ? ""
+        : currentCoverPhotoId(album);
+
+  for (const photo of photos) {
+    const btn = el("button", {
+      type: "button",
+      class: "cover-choice" + (photo.id === selectedId ? " is-selected" : ""),
+      title: photo.title ? `Usar "${photo.title}" como capa` : "Usar como capa",
+    });
+    const img = el("img", { alt: "", loading: "lazy" });
+    img.src = photo.thumbUrl || photo.url;
+    btn.appendChild(img);
+    btn.addEventListener("click", () => {
+      state.albumCoverAction = "photo";
+      state.albumCoverPhoto = photo;
+      $("#amCover").value = "";
+      renderCoverChoices(album);
+    });
+    box.appendChild(btn);
+  }
+}
+
 function openAlbumModal(id) {
   const a = state.albums.find((x) => x.id === id);
   if (!a) return;
   state.editingAlbum = a;
-  state.albumCoverClear = false;
+  state.albumCoverAction = "keep";
+  state.albumCoverPhoto = null;
   $("#amName").value = a.name;
   $("#amDesc").value = a.description || "";
   $("#amCover").value = "";
+  renderCoverChoices(a);
   openModal("albumModal");
 }
 
+$("#amCover").addEventListener("change", () => {
+  if ($("#amCover").files[0]) {
+    state.albumCoverAction = "file";
+    state.albumCoverPhoto = null;
+    renderCoverChoices(state.editingAlbum);
+  }
+});
+
 $("#amCoverClear").addEventListener("click", () => {
-  state.albumCoverClear = true;
-  toast("A capa será removida ao salvar.");
+  state.albumCoverAction = "auto";
+  state.albumCoverPhoto = null;
+  $("#amCover").value = "";
+  renderCoverChoices(state.editingAlbum);
+  toast("Ao salvar, a capa volta a ser a primeira foto do álbum.");
 });
 
 $("#amSave").addEventListener("click", async () => {
@@ -518,8 +579,21 @@ $("#amSave").addEventListener("click", async () => {
   const btn = $("#amSave");
   btn.disabled = true;
   try {
-    const file = $("#amCover").files[0] || (state.albumCoverClear ? null : undefined);
-    await Store.updateAlbum(a.id, { name, description: $("#amDesc").value.trim() }, file);
+    const file = $("#amCover").files[0] || null;
+    const action = file ? "file" : state.albumCoverAction;
+
+    await Store.updateAlbum(
+      a.id,
+      { name, description: $("#amDesc").value.trim() },
+      action === "file" ? file : undefined
+    );
+
+    if (action === "photo" && state.albumCoverPhoto) {
+      await Store.setAlbumCover(a.id, state.albumCoverPhoto);
+    } else if (action === "auto") {
+      await Store.setAlbumCover(a.id, null);
+    }
+
     closeModal("albumModal");
     await loadAll();
     toast("Álbum atualizado.");
