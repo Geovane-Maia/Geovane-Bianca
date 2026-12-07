@@ -1,5 +1,5 @@
-import { Store } from "./store.js";
-import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js";
+import { Store } from "./store.js?v=2";
+import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=2";
 
 const state = {
   albums: [],

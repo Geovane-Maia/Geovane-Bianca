@@ -3,8 +3,8 @@
    - Supabase (nuvem) quando configurado em config.js
    - IndexedDB (local) como fallback / modo demonstração
    ============================================================ */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js";
-import { prepareImage, uid } from "./utils.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=2";
+import { prepareImage, uid } from "./utils.js?v=2";
 
 const DEFAULT_SETTINGS = {
   names: "Geovane & Bianca",
@@ -300,17 +300,9 @@ function makeSupabaseBackend(client) {
     name: "supabase",
     client,
 
-    async init() {
-      const { data } = await this.getSettings();
-      if (!data || !data.names) await this.saveSettings(DEFAULT_SETTINGS);
-      const { data: albums, error } = await client.from("albums").select("id").limit(1);
-      if (!error && (!albums || albums.length === 0)) {
-        let i = 0;
-        for (const a of SEED_ALBUMS) {
-          await client.from("albums").insert({ name: a.name, description: a.description, sort_order: i++ });
-        }
-      }
-    },
+    // O schema.sql já cria os dados iniciais. Não escrevemos nada aqui:
+    // sem sessão de login, a RLS bloqueia inserções (e não queremos erro no site público).
+    async init() {},
 
     async getSettings() {
       const { data, error } = await client.from("settings").select("value").eq("id", "site").maybeSingle();

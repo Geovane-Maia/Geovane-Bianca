@@ -19,4 +19,4 @@ echo   Feche esta janela para parar o servidor.
 echo  ============================================
 echo.
 start "" "http://localhost:5500/"
-python -m http.server 5500
+python servir.py 5500

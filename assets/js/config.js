@@ -8,10 +8,10 @@
    ============================================================ */
 
 // Ex.: "https://abcdefghijklmnop.supabase.co"
-export const SUPABASE_URL = "";
+export const SUPABASE_URL = "https://rrsllofnjiaozpuifsuz.supabase.co";
 
 // Ex.: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...." (a chave "anon public")
-export const SUPABASE_ANON_KEY = "";
+export const SUPABASE_ANON_KEY = "sb_publishable_auGRf4htfqoDxmPbyVB5Vg_qSb-Vy0g";
 
 // Nome do bucket de imagens no Supabase (criado pelo schema.sql)
 export const BUCKET = "memorias";

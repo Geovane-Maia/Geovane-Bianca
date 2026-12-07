@@ -1,5 +1,5 @@
-import { Store } from "./store.js";
-import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js";
+import { Store } from "./store.js?v=2";
+import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=2";
 
 const state = {
   settings: {},
