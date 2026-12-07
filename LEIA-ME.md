@@ -72,22 +72,26 @@ o que deixa o site rápido e economiza o plano gratuito do Supabase.
 
 ---
 
-## 4. Publicar no GitHub (Pages)
+## 4. Publicar no GitHub
 
-O projeto já vem com `git` inicializado e um workflow pronto em
-`.github/workflows/pages.yml`.
+O projeto já está com **git inicializado** (branch `main`) e um commit feito,
+além do workflow `.github/workflows/pages.yml` para o GitHub Pages.
 
-```bash
-cd C:\Users\geovane.oliveira\Desktop\Geovane-Bianca
-git remote add origin https://github.com/Geovane-Maia/Geovane-Bianca.git
-git push -u origin main
-```
+**Jeito mais fácil:** dê **duplo clique em `publicar.bat`**.
+Ele instala/usa o GitHub CLI, abre o navegador para você autorizar sua conta
+(`Geovane-Maia`) e então cria o repositório e envia tudo.
 
 Depois, no GitHub: **Settings → Pages → Source: GitHub Actions**.
 O site fica em `https://geovane-maia.github.io/Geovane-Bianca/`.
 
-> Funciona também em Netlify, Vercel ou Cloudflare Pages: é só arrastar a pasta
-> (site estático, sem build).
+> Manualmente, se preferir:
+> ```bash
+> git remote add origin https://github.com/Geovane-Maia/Geovane-Bianca.git
+> git push -u origin main
+> ```
+
+Funciona também em Netlify, Vercel ou Cloudflare Pages: é só arrastar a pasta
+(site estático, sem build).
 
 ---
 
