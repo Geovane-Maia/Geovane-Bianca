@@ -452,6 +452,7 @@ const bgMusic = {
   ctx: null,
   master: null,
   playing: false,
+  muted: false,
   timer: null,
   base: 0,
   evIdx: 0,
@@ -583,6 +584,20 @@ function bgToggle() {
 
 bgSetPlaying(false);
 $("#bgMusic").addEventListener("click", () => bgToggle());
+
+function bgSetVol(muted) {
+  bgMusic.muted = muted;
+  if (bgMusic.master) bgMusic.master.gain.value = muted ? 0 : 0.18;
+  const btn = document.querySelector("#bgVolBtn");
+  if (btn) btn.textContent = muted ? "🔇" : "🔊";
+}
+
+function bgToggleVol() {
+  bgMusic.muted = !bgMusic.muted;
+  bgSetVol(bgMusic.muted);
+}
+
+$("#bgVolBtn").addEventListener("click", bgToggleVol);
 
 boot();
 
