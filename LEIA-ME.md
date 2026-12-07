@@ -79,10 +79,16 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Título, data e história | preencha nos cartões antes de clicar em **Enviar fotos** |
 | Editar/excluir foto | **Fotos** → grade abaixo → **Editar** / **Excluir** |
 | Criar álbum novo | **Álbuns** → nome, descrição e capa → **Criar álbum** |
+| Escolher a capa de um álbum | **Álbuns** → **Editar** → clique na melhor foto → **Salvar** |
 | Mudar nomes, frase, data de início e foto de capa | **Aparência** |
 
 As fotos são **comprimidas automaticamente** (máx. 2000 px + miniatura) antes do envio,
 o que deixa o site rápido e economiza o plano gratuito do Supabase.
+
+A capa de cada álbum pode ser **qualquer foto daquele álbum**: em **Álbuns → Editar**,
+clique na miniatura desejada e salve. Se você excluir a foto usada como capa, o álbum
+volta sozinho para a primeira foto; também é possível enviar uma imagem só para a capa
+ou remover a capa (voltando à primeira foto).
 
 ---
 
