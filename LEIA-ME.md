@@ -1,19 +1,29 @@
 # 🤍 Nosso Álbum — Geovane & Bianca
 
+**Site publicado:** <https://geovane-maia.github.io/Geovane-Bianca/>
+**Repositório:** <https://github.com/Geovane-Maia/Geovane-Bianca>
+**Banco/Storage:** Supabase (projeto `rrsllofnjiaozpuifsuz`)
+
 Site de álbum de fotos e diário de memórias, feito para ser **rápido, bonito e fácil de usar**.
 Funciona no computador e no celular, com área administrativa protegida por senha.
 
+> ⚠️ **Privacidade:** o repositório é público (necessário para o GitHub Pages gratuito),
+> então qualquer pessoa com o link consegue **ver** as fotos. A senha protege apenas a
+> **edição**. Para um álbum privado, veja a seção 8.
+
 ---
 
-## 1. Ver o site agora (modo local)
+## 1. Ver o site agora
 
 1. Dê **duplo clique** em `iniciar.bat`
-   *(ele abre `http://localhost:5500` no navegador)*
+   *(ele sobe o servidor com `servir.py` e abre `http://localhost:5500`)*
 2. Clique em **Entrar** (canto superior direito).
-3. Senha do modo local: **`nossamor`**
 
-> No modo local, as fotos ficam salvas **só neste navegador** (IndexedDB).
-> Serve para você testar tudo. Para salvar de verdade na nuvem → seção 2.
+> **Modo local:** sem as chaves do Supabase, as fotos ficam salvas **só neste navegador**
+> (IndexedDB) e a senha padrão é **`nossamor`** (`LOCAL_PASS` em `config.js`).
+
+> **Cache:** os arquivos JS/CSS usam `?v=2` na URL. Ao alterar o site, aumente esse
+> número nos imports/HTML (ex.: `?v=3`) para o navegador não mostrar a versão antiga.
 
 ---
 
