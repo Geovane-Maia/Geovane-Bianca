@@ -1,0 +1,132 @@
+# 🤍 Nosso Álbum — Geovane & Bianca
+
+Site de álbum de fotos e diário de memórias, feito para ser **rápido, bonito e fácil de usar**.
+Funciona no computador e no celular, com área administrativa protegida por senha.
+
+---
+
+## 1. Ver o site agora (modo local)
+
+1. Dê **duplo clique** em `iniciar.bat`
+   *(ele abre `http://localhost:5500` no navegador)*
+2. Clique em **Entrar** (canto superior direito).
+3. Senha do modo local: **`nossamor`**
+
+> No modo local, as fotos ficam salvas **só neste navegador** (IndexedDB).
+> Serve para você testar tudo. Para salvar de verdade na nuvem → seção 2.
+
+---
+
+## 2. Conectar ao Supabase (salvar na nuvem de verdade)
+
+### 2.1 Criar o projeto
+1. Acesse <https://supabase.com> e crie uma conta gratuita.
+2. **New project** → escolha nome (ex.: `nosso-album`), senha do banco e região `South America (São Paulo)`.
+3. Aguarde ~2 minutos até o projeto ficar pronto.
+
+### 2.2 Criar a estrutura do banco
+1. No menu lateral, abra **SQL Editor** → **New query**.
+2. Copie **todo** o conteúdo de `supabase/schema.sql` e cole.
+3. Clique em **Run**. Deve aparecer “Success”.
+
+Isso cria: tabelas `albums`, `photos`, `settings`, o bucket de imagens `memorias`,
+as regras de segurança (RLS) e os 4 álbuns iniciais.
+
+### 2.3 Criar o usuário do casal
+1. Menu **Authentication** → **Users** → **Add user** → **Create new user**.
+2. Informe um e-mail de vocês e uma senha forte.
+3. **Marque “Auto Confirm User”** (importante!).
+4. Esse e-mail + senha é o login de `admin.html`.
+
+### 2.4 Pegar as chaves
+1. Menu **Project Settings** → **API**.
+2. Copie:
+   - **Project URL** → ex.: `https://xxxxx.supabase.co`
+   - **anon public** (em *Project API keys*)
+3. Abra `assets/js/config.js` e preencha:
+
+```js
+export const SUPABASE_URL = "https://xxxxx.supabase.co";
+export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
+```
+
+4. Recarregue o site. O selo na área do casal deve mudar para **Supabase · nuvem**.
+
+> A chave `anon` é pública por design. Quem protege os dados são o **login** + as
+> **políticas de RLS** do `schema.sql` (leitura pública, escrita só logado).
+
+---
+
+## 3. Como usar a área do casal
+
+| Ação | Onde |
+|---|---|
+| Enviar várias fotos | **Fotos** → escolha o álbum → arraste as imagens |
+| Título, data e história | preencha nos cartões antes de clicar em **Enviar fotos** |
+| Editar/excluir foto | **Fotos** → grade abaixo → **Editar** / **Excluir** |
+| Criar álbum novo | **Álbuns** → nome, descrição e capa → **Criar álbum** |
+| Mudar nomes, frase, data de início e foto de capa | **Aparência** |
+
+As fotos são **comprimidas automaticamente** (máx. 2000 px + miniatura) antes do envio,
+o que deixa o site rápido e economiza o plano gratuito do Supabase.
+
+---
+
+## 4. Publicar no GitHub (Pages)
+
+O projeto já vem com `git` inicializado e um workflow pronto em
+`.github/workflows/pages.yml`.
+
+```bash
+cd C:\Users\geovane.oliveira\Desktop\Geovane-Bianca
+git remote add origin https://github.com/Geovane-Maia/Geovane-Bianca.git
+git push -u origin main
+```
+
+Depois, no GitHub: **Settings → Pages → Source: GitHub Actions**.
+O site fica em `https://geovane-maia.github.io/Geovane-Bianca/`.
+
+> Funciona também em Netlify, Vercel ou Cloudflare Pages: é só arrastar a pasta
+> (site estático, sem build).
+
+---
+
+## 5. Backup das fotos
+
+- **Supabase:** menu **Storage** → bucket `memorias` → baixar a pasta.
+- **Modo local:** as fotos estão no navegador. Faça o backup enviando tudo para o
+  Supabase — o modo local é apenas para testes.
+
+---
+
+## 6. Estrutura de arquivos
+
+```
+Geovane-Bianca/
+├─ index.html              ← site público (capa, álbuns, galeria, lightbox)
+├─ admin.html              ← área do casal (login, upload, edição)
+├─ iniciar.bat             ← sobe um servidor local simples
+├─ assets/
+│  ├─ css/style.css        ← visual do site
+│  ├─ css/admin.css        ← visual do painel
+│  └─ js/
+│     ├─ config.js         ← SUAS CHAVES DO SUPABASE FICAM AQUI
+│     ├─ store.js          ← dados (Supabase ou IndexedDB local)
+│     ├─ utils.js          ← utilidades (datas, imagens, etc.)
+│     ├─ app.js            ← site público
+│     └─ admin.js          ← painel administrativo
+├─ supabase/schema.sql     ← banco + storage + segurança
+├─ .github/workflows/pages.yml
+└─ LEIA-ME.md
+```
+
+---
+
+## 7. Dicas e segurança
+
+- Troque a senha do modo local em `assets/js/config.js` (`LOCAL_PASS`).
+- Use uma senha **forte e exclusiva** no usuário do Supabase.
+- Como o álbum é público, evite subir documentos, prints com dados pessoais etc.
+- Se quiser o álbum privado, me avise: dá para exigir login até para visualizar
+  (basta trocar as políticas de leitura `to public` por `to authenticated`).
+- O contador “Juntos há X anos, Y meses e Z dias” usa a data definida em **Aparência**.

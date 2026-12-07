@@ -1,0 +1,681 @@
+import { Store } from "./store.js";
+import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js";
+
+const state = {
+  albums: [],
+  photos: [],
+  albumId: "",
+  staged: [],
+  editingPhoto: null,
+  editingAlbum: null,
+  heroFile: null,
+  settingsReady: false,
+};
+
+/* ------------------------------------------------------------------ */
+/* utilidades                                                         */
+/* ------------------------------------------------------------------ */
+let toastTimer;
+function toast(msg, ms = 3200) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+
+const plural = (n, one, many) => (n === 1 ? one : many);
+const confirmAction = (msg) => window.confirm(msg.replace(/\\n/g, "\n"));
+
+function titleFromName(name) {
+  return name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase())
+    .slice(0, 80);
+}
+
+function fmtSize(bytes) {
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/* ------------------------------------------------------------------ */
+/* autenticação                                                       */
+/* ------------------------------------------------------------------ */
+function showLogin() {
+  $("#loginView").hidden = false;
+  $("#adminView").hidden = true;
+  $("#logoutBtn").hidden = true;
+  $("#loginForm").reset();
+}
+
+async function showAdmin() {
+  $("#loginView").hidden = true;
+  $("#adminView").hidden = false;
+  $("#logoutBtn").hidden = false;
+  await loadAll();
+}
+
+function setupAuthUI() {
+  const local = Store.mode === "local";
+  $("#emailField").hidden = local;
+  $("#email").required = !local;
+  $("#localNote").hidden = !local;
+  $("#connectTip").hidden = !local;
+  $("#loginHint").textContent = local
+    ? "Digite a senha do casal para editar (padrão: nossamor)."
+    : "Entre com o e-mail e a senha do casal.";
+
+  const badge = $("#modeBadge");
+  badge.hidden = false;
+  badge.textContent = local ? "Modo local" : "Supabase · nuvem";
+  badge.className = "badge " + (local ? "badge--local" : "badge--cloud");
+}
+
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("#loginError");
+  const btn = $("#loginBtn");
+  err.hidden = true;
+  btn.disabled = true;
+  btn.textContent = "Entrando…";
+  try {
+    await Store.signIn($("#email").value.trim(), $("#password").value);
+    await showAdmin();
+  } catch (ex) {
+    err.textContent = ex.message || "Não foi possível entrar.";
+    err.hidden = false;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
+  }
+});
+
+$("#logoutBtn").addEventListener("click", async () => {
+  await Store.signOut();
+  showLogin();
+});
+
+/* ------------------------------------------------------------------ */
+/* Tabs                                                               */
+/* ------------------------------------------------------------------ */
+$$(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    $$(".tab").forEach((t) => t.classList.toggle("is-active", t === tab));
+    $$(".panel").forEach((p) => (p.hidden = p.id !== `panel-${tab.dataset.tab}`));
+    if (tab.dataset.tab === "aparencia") loadSettingsForm();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Carga geral                                                        */
+/* ------------------------------------------------------------------ */
+async function loadAll() {
+  try {
+    const settings = await Store.getSettings();
+    $("#setNames").value = settings.names || "";
+    $$("[data-names]").forEach((n) => (n.textContent = settings.names || "Nosso Álbum"));
+
+    state.albums = await Store.listAlbums();
+    state.photos = await Store.listPhotos();
+
+    if (!state.albumId || !state.albums.some((a) => a.id === state.albumId)) {
+      state.albumId = state.albums[0]?.id || "";
+    }
+
+    renderAlbumSelects();
+    renderAlbumList();
+    renderPhotos();
+  } catch (ex) {
+    console.error(ex);
+    toast("Erro ao carregar dados: " + (ex.message || ex));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Álbum: seletores e lista                                           */
+/* ------------------------------------------------------------------ */
+function renderAlbumSelects() {
+  const options = state.albums
+    .map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`)
+    .join("");
+  $("#albumSelect").innerHTML = options || `<option value="">Crie um álbum primeiro</option>`;
+  if (state.albumId) $("#albumSelect").value = state.albumId;
+
+  const pm = $("#pmAlbum");
+  if (pm) {
+    pm.innerHTML = options;
+    if (state.editingPhoto) pm.value = state.editingPhoto.albumId;
+  }
+  $("#uploadBtn").disabled = !state.albumId;
+}
+
+function countFor(albumId) {
+  return state.photos.filter((p) => p.albumId === albumId).length;
+}
+
+function coverFor(album) {
+  if (album.coverUrl) return album.coverUrl;
+  const first = state.photos.find((p) => p.albumId === album.id);
+  return first ? first.thumbUrl || first.url : "";
+}
+
+function renderAlbumList() {
+  const box = $("#albumList");
+  box.innerHTML = "";
+  if (!state.albums.length) {
+    box.innerHTML = `<p class="empty empty--sm">Nenhum álbum ainda. Crie o primeiro acima.</p>`;
+    return;
+  }
+
+  state.albums.forEach((album) => {
+    const cover = coverFor(album);
+    const n = countFor(album.id);
+    const row = el("div", { class: "album-row" });
+    row.innerHTML = `
+      <div class="album-row__cover" style="${cover ? `background-image:url('${encodeURI(cover)}')` : ""}">${
+        cover ? "" : escapeHtml(album.name[0] || "♡")
+      }</div>
+      <div class="album-row__info">
+        <p class="album-row__name">${escapeHtml(album.name)}</p>
+        <p class="album-row__desc">${escapeHtml(album.description || "Sem descrição")}</p>
+      </div>
+      <span class="album-row__count">${n} ${plural(n, "foto", "fotos")}</span>
+      <div class="album-row__actions">
+        <button class="mini-btn" type="button" data-edit-album="${album.id}">Editar</button>
+        <button class="mini-btn mini-btn--danger" type="button" data-del-album="${album.id}">Excluir</button>
+      </div>`;
+    box.appendChild(row);
+  });
+}
+
+$("#albumSelect").addEventListener("change", (e) => {
+  state.albumId = e.target.value;
+  renderPhotos();
+});
+
+/* ------------------------------------------------------------------ */
+/* Upload de fotos                                                    */
+/* ------------------------------------------------------------------ */
+const dropzone = $("#dropzone");
+const fileInput = $("#fileInput");
+
+$("#browseBtn").addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("click", (e) => {
+  if (e.target === dropzone) fileInput.click();
+});
+dropzone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    fileInput.click();
+  }
+});
+
+["dragenter", "dragover"].forEach((ev) =>
+  dropzone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropzone.classList.add("is-over");
+  })
+);
+["dragleave", "drop"].forEach((ev) =>
+  dropzone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("is-over");
+  })
+);
+
+dropzone.addEventListener("drop", (e) => {
+  if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener("change", () => {
+  if (fileInput.files.length) addFiles(fileInput.files);
+  fileInput.value = "";
+});
+
+function addFiles(fileList) {
+  const files = [...fileList].filter((f) => f.type.startsWith("image/"));
+  if (!files.length) return toast("Selecione arquivos de imagem.");
+  files.forEach((file) => {
+    state.staged.push({
+      id: uid(),
+      file,
+      url: URL.createObjectURL(file),
+      title: titleFromName(file.name),
+      date: "",
+      caption: "",
+    });
+  });
+  renderStaged();
+  if (!state.albumId) toast("Crie um álbum antes de enviar as fotos.", 4200);
+}
+
+function renderStaged() {
+  const box = $("#staged");
+  box.innerHTML = "";
+  $("#uploadBar").hidden = state.staged.length === 0;
+  $("#uploadBtn").textContent = state.staged.length
+    ? `Enviar ${state.staged.length} ${plural(state.staged.length, "foto", "fotos")}`
+    : "Enviar fotos";
+
+  state.staged.forEach((item) => {
+    const card = el("div", { class: "staged__item", "data-id": item.id });
+    card.innerHTML = `
+      <div class="staged__thumb">
+        <img src="${item.url}" alt="" />
+        <button class="staged__remove" type="button" data-remove="${item.id}" aria-label="Remover">×</button>
+      </div>
+      <div class="staged__body">
+        <input type="text" placeholder="Título" maxlength="80" value="${escapeHtml(item.title)}" data-field="title" />
+        <input type="date" value="${item.date}" data-field="date" />
+        <textarea placeholder="Legenda / história (opcional)" maxlength="600" data-field="caption">${escapeHtml(item.caption)}</textarea>
+        <span class="staged__size">${fmtSize(item.file.size)}</span>
+      </div>`;
+    box.appendChild(card);
+  });
+}
+
+$("#staged").addEventListener("input", (e) => {
+  const card = e.target.closest(".staged__item");
+  if (!card) return;
+  const item = state.staged.find((s) => s.id === card.dataset.id);
+  if (!item) return;
+  const field = e.target.dataset.field;
+  if (field) item[field] = e.target.value;
+});
+
+$("#staged").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove]");
+  if (!btn) return;
+  const item = state.staged.find((s) => s.id === btn.dataset.remove);
+  if (item) URL.revokeObjectURL(item.url);
+  state.staged = state.staged.filter((s) => s.id !== btn.dataset.remove);
+  renderStaged();
+});
+
+$("#clearStaged").addEventListener("click", () => {
+  state.staged.forEach((s) => URL.revokeObjectURL(s.url));
+  state.staged = [];
+  renderStaged();
+});
+
+$("#uploadBtn").addEventListener("click", async () => {
+  if (!state.albumId) return toast("Escolha um álbum para receber as fotos.");
+  if (!state.staged.length) return;
+
+  const btn = $("#uploadBtn");
+  const status = $("#uploadStatus");
+  btn.disabled = true;
+  $("#clearStaged").disabled = true;
+
+  let done = 0;
+  const failed = [];
+  const total = state.staged.length;
+
+  for (const item of state.staged.slice()) {
+    status.innerHTML = `Enviando <strong>${done + 1}</strong> de <strong>${total}</strong>…`;
+    try {
+      await Store.createPhoto({
+        albumId: state.albumId,
+        file: item.file,
+        title: item.title,
+        caption: item.caption,
+        takenOn: item.date,
+      });
+      done++;
+      URL.revokeObjectURL(item.url);
+      state.staged = state.staged.filter((s) => s.id !== item.id);
+      renderStaged();
+    } catch (ex) {
+      console.error(ex);
+      failed.push(`${item.file.name}: ${ex.message || ex}`);
+    }
+  }
+
+  btn.disabled = false;
+  $("#clearStaged").disabled = false;
+  status.innerHTML = done ? `<strong>${done}</strong> enviada(s) com sucesso.` : "";
+  if (failed.length) {
+    toast(`Algumas fotos falharam (${failed.length}): ${failed[0]}`, 6000);
+  } else {
+    toast(`${done} ${plural(done, "foto enviada", "fotos enviadas")} 🤍`);
+  }
+
+  state.photos = await Store.listPhotos();
+  renderPhotos();
+  renderAlbumList();
+  setTimeout(() => (status.innerHTML = ""), 4000);
+});
+
+/* ------------------------------------------------------------------ */
+/* Grade de fotos do admin                                            */
+/* ------------------------------------------------------------------ */
+function renderPhotos() {
+  const grid = $("#adminPhotoGrid");
+  const list = state.photos.filter((p) => p.albumId === state.albumId);
+  grid.innerHTML = "";
+  $("#adminPhotosEmpty").hidden = list.length > 0;
+  $("#albumPhotoCount").textContent = list.length
+    ? `${list.length} ${plural(list.length, "foto", "fotos")} neste álbum`
+    : "";
+
+  list.forEach((p) => {
+    const card = el("article", { class: "admin-card" });
+    card.innerHTML = `
+      <div class="admin-card__thumb"><img src="${p.thumbUrl || p.url}" alt="" loading="lazy" /></div>
+      <div class="admin-card__body">
+        <p class="admin-card__title">${escapeHtml(p.title || "Sem título")}</p>
+        <p class="admin-card__date">${p.takenOn ? fmtDate(p.takenOn) : "sem data"}</p>
+        <div class="admin-card__actions">
+          <button class="mini-btn" type="button" data-edit-photo="${p.id}">Editar</button>
+          <button class="mini-btn mini-btn--danger" type="button" data-del-photo="${p.id}">Excluir</button>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+document.addEventListener("click", async (e) => {
+  const edit = e.target.closest("[data-edit-photo]");
+  if (edit) openPhotoModal(edit.dataset.editPhoto);
+
+  const del = e.target.closest("[data-del-photo]");
+  if (del) {
+    const photo = state.photos.find((p) => p.id === del.dataset.delPhoto);
+    if (!photo) return;
+    if (!confirmAction(`Excluir a foto "${photo.title || "sem título"}"?`)) return;
+    try {
+      await Store.deletePhoto(photo.id);
+      state.photos = state.photos.filter((p) => p.id !== photo.id);
+      renderPhotos();
+      renderAlbumList();
+      toast("Foto excluída.");
+    } catch (ex) {
+      toast("Erro ao excluir: " + (ex.message || ex));
+    }
+  }
+
+  const editAlbum = e.target.closest("[data-edit-album]");
+  if (editAlbum) openAlbumModal(editAlbum.dataset.editAlbum);
+
+  const delAlbum = e.target.closest("[data-del-album]");
+  if (delAlbum) {
+    const album = state.albums.find((a) => a.id === delAlbum.dataset.delAlbum);
+    if (!album) return;
+    const n = countFor(album.id);
+    if (!confirmAction(`Excluir o álbum "${album.name}"${n ? ` e suas ${n} fotos` : ""}?\\nEssa ação não pode ser desfeita.`)) return;
+    try {
+      await Store.deleteAlbum(album.id);
+      toast("Álbum excluído.");
+      state.albumId = "";
+      await loadAll();
+    } catch (ex) {
+      toast("Erro ao excluir: " + (ex.message || ex));
+    }
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Modal de foto                                                      */
+/* ------------------------------------------------------------------ */
+function openPhotoModal(id) {
+  const p = state.photos.find((x) => x.id === id);
+  if (!p) return;
+  state.editingPhoto = p;
+  $("#pmThumb").src = p.url;
+  $("#pmTitle").value = p.title || "";
+  $("#pmDate").value = p.takenOn || "";
+  $("#pmCaption").value = p.caption || "";
+  $('#pmAlbum').innerHTML = state.albums
+    .map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`)
+    .join("");
+  $("#pmAlbum").value = p.albumId;
+  openModal("photoModal");
+}
+
+$("#pmSave").addEventListener("click", async () => {
+  const p = state.editingPhoto;
+  if (!p) return;
+  const btn = $("#pmSave");
+  btn.disabled = true;
+  try {
+    await Store.updatePhoto(p.id, {
+      title: $("#pmTitle").value.trim(),
+      caption: $("#pmCaption").value.trim(),
+      takenOn: $("#pmDate").value,
+      albumId: $("#pmAlbum").value,
+    });
+    closeModal("photoModal");
+    state.photos = await Store.listPhotos();
+    renderPhotos();
+    renderAlbumList();
+    toast("Foto atualizada.");
+  } catch (ex) {
+    toast("Erro ao salvar: " + (ex.message || ex));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("#pmDelete").addEventListener("click", async () => {
+  const p = state.editingPhoto;
+  if (!p) return;
+  if (!confirmAction("Excluir esta foto?")) return;
+  try {
+    await Store.deletePhoto(p.id);
+    closeModal("photoModal");
+    state.photos = state.photos.filter((x) => x.id !== p.id);
+    renderPhotos();
+    renderAlbumList();
+    toast("Foto excluída.");
+  } catch (ex) {
+    toast("Erro ao excluir: " + (ex.message || ex));
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Modal de álbum                                                     */
+/* ------------------------------------------------------------------ */
+function openAlbumModal(id) {
+  const a = state.albums.find((x) => x.id === id);
+  if (!a) return;
+  state.editingAlbum = a;
+  state.albumCoverClear = false;
+  $("#amName").value = a.name;
+  $("#amDesc").value = a.description || "";
+  $("#amCover").value = "";
+  openModal("albumModal");
+}
+
+$("#amCoverClear").addEventListener("click", () => {
+  state.albumCoverClear = true;
+  toast("A capa será removida ao salvar.");
+});
+
+$("#amSave").addEventListener("click", async () => {
+  const a = state.editingAlbum;
+  if (!a) return;
+  const name = $("#amName").value.trim();
+  if (!name) return toast("O nome do álbum é obrigatório.");
+  const btn = $("#amSave");
+  btn.disabled = true;
+  try {
+    const file = $("#amCover").files[0] || (state.albumCoverClear ? null : undefined);
+    await Store.updateAlbum(a.id, { name, description: $("#amDesc").value.trim() }, file);
+    closeModal("albumModal");
+    await loadAll();
+    toast("Álbum atualizado.");
+  } catch (ex) {
+    toast("Erro ao salvar: " + (ex.message || ex));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("#amDelete").addEventListener("click", async () => {
+  const a = state.editingAlbum;
+  if (!a) return;
+  const n = countFor(a.id);
+  if (!confirmAction(`Excluir o álbum "${a.name}"${n ? ` e suas ${n} fotos` : ""}?`)) return;
+  try {
+    await Store.deleteAlbum(a.id);
+    closeModal("albumModal");
+    state.albumId = "";
+    await loadAll();
+    toast("Álbum excluído.");
+  } catch (ex) {
+    toast("Erro ao excluir: " + (ex.message || ex));
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Criar álbum                                                        */
+/* ------------------------------------------------------------------ */
+$("#albumForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#albumName").value.trim();
+  if (!name) return toast("Dê um nome ao álbum.");
+  const btn = $("#albumCreateBtn");
+  btn.disabled = true;
+  try {
+    const id = await Store.createAlbum({
+      name,
+      description: $("#albumDesc").value.trim(),
+      coverFile: $("#albumCover").files[0] || null,
+    });
+    $("#albumForm").reset();
+    state.albumId = id;
+    await loadAll();
+    toast("Álbum criado! 🤍");
+  } catch (ex) {
+    toast("Erro ao criar álbum: " + (ex.message || ex));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Aparência                                                          */
+/* ------------------------------------------------------------------ */
+async function loadSettingsForm() {
+  const s = await Store.getSettings();
+  $("#setNames").value = s.names || "";
+  $("#setPhrase").value = s.phrase || "";
+  $("#setStart").value = s.startDate || "";
+  state.heroFile = null;
+  $("#heroFile").value = "";
+  state.settingsReady = true;
+  const preview = $("#heroPreview");
+  if (s.heroUrl) {
+    preview.style.backgroundImage = `url("${s.heroUrl}")`;
+    preview.textContent = "";
+  } else {
+    preview.style.backgroundImage = "";
+    preview.textContent = "Sem foto de capa";
+  }
+}
+
+$("#heroFile").addEventListener("change", () => {
+  const file = $("#heroFile").files[0];
+  if (!file) return;
+  state.heroFile = file;
+  const url = URL.createObjectURL(file);
+  $("#heroPreview").style.backgroundImage = `url("${url}")`;
+  $("#heroPreview").textContent = "";
+});
+
+$("#heroClear").addEventListener("click", async () => {
+  if (!confirmAction("Remover a foto de capa do site?")) return;
+  try {
+    await Store.setHero(null);
+    await loadSettingsForm();
+    toast("Foto de capa removida.");
+  } catch (ex) {
+    toast("Erro: " + (ex.message || ex));
+  }
+});
+
+$("#settingsForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.settingsReady) await loadSettingsForm();
+  const status = $("#settingsStatus");
+  const btn = e.submitter || $("#settingsForm button[type=submit]");
+  btn.disabled = true;
+  status.textContent = "Salvando…";
+  try {
+    await Store.saveSettings({
+      names: $("#setNames").value.trim() || "Geovane & Bianca",
+      phrase: $("#setPhrase").value.trim(),
+      startDate: $("#setStart").value,
+    });
+    if (state.heroFile) await Store.setHero(state.heroFile);
+    $$("[data-names]").forEach((n) => (n.textContent = $("#setNames").value.trim()));
+    await loadSettingsForm();
+    status.textContent = "Salvo!";
+    toast("Aparência atualizada.");
+    setTimeout(() => (status.textContent = ""), 2500);
+  } catch (ex) {
+    status.textContent = "";
+    toast("Erro ao salvar: " + (ex.message || ex));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Modais                                                             */
+/* ------------------------------------------------------------------ */
+function openModal(id) {
+  $(`#${id}`).hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeModal(id) {
+  $(`#${id}`).hidden = true;
+  document.body.style.overflow = "";
+  if (id === "photoModal") state.editingPhoto = null;
+  if (id === "albumModal") state.editingAlbum = null;
+}
+
+$$("[data-close]").forEach((btn) =>
+  btn.addEventListener("click", () => closeModal(btn.dataset.close))
+);
+
+$$(".modal").forEach((m) =>
+  m.addEventListener("click", (e) => {
+    if (e.target === m) closeModal(m.id);
+  })
+);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  $$(".modal:not([hidden])").forEach((m) => closeModal(m.id));
+});
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                               */
+/* ------------------------------------------------------------------ */
+(async function boot() {
+  try {
+    await Store.init();
+  } catch (e) {
+    console.error(e);
+  }
+  setupAuthUI();
+
+  const user = await Store.getUser();
+  if (user) {
+    await showAdmin();
+  } else {
+    showLogin();
+  }
+
+  if (Store.mode === "supabase") {
+    Store.onAuth(async (u) => {
+      if (u && $("#adminView").hidden) await showAdmin();
+      else if (!u) showLogin();
+    });
+  }
+})();

@@ -1,0 +1,527 @@
+/* ============================================================
+   Camada de dados unificada
+   - Supabase (nuvem) quando configurado em config.js
+   - IndexedDB (local) como fallback / modo demonstração
+   ============================================================ */
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js";
+import { prepareImage, uid } from "./utils.js";
+
+const DEFAULT_SETTINGS = {
+  names: "Geovane & Bianca",
+  phrase: "Cada foto é um pedaço da nossa história.",
+  startDate: "",
+  heroUrl: "",
+  heroPath: "",
+};
+
+const SEED_ALBUMS = [
+  { name: "Viagens", description: "Lugares que conhecemos juntos" },
+  { name: "Momentos Especiais", description: "Pequenos instantes que valem ouro" },
+  { name: "Datas Comemorativas", description: "Aniversários, natal, festas" },
+  { name: "Nosso Dia a Dia", description: "A vida comum que é a nossa maior aventura" },
+];
+
+/* ------------------------------------------------------------------ */
+/* IndexedDB                                                          */
+/* ------------------------------------------------------------------ */
+let dbPromise = null;
+function idb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open("memoriasDB", 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("albums")) db.createObjectStore("albums", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets", { keyPath: "key" });
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      // se outra aba tentar atualizar a versão, libera a conexão
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function idbRun(store, mode, fn) {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(store, mode);
+    const s = t.objectStore(store);
+    const req = fn(s);
+    t.oncomplete = () => resolve(req && req.result !== undefined ? req.result : undefined);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  });
+}
+
+const idbAll = (store) => idbRun(store, "readonly", (s) => s.getAll());
+const idbPut = (store, value) => idbRun(store, "readwrite", (s) => s.put(value));
+const idbDel = (store, key) => idbRun(store, "readwrite", (s) => s.delete(key));
+
+/* ------------------------------------------------------------------ */
+/* Backend: LOCAL                                                     */
+/* ------------------------------------------------------------------ */
+const urlCache = new Map();
+const heroCache = { url: "", key: "" };
+
+function localPhotoOut(rec) {
+  if (!rec) return null;
+  let urls = urlCache.get(rec.id);
+  if (!urls) {
+    urls = {
+      url: rec.blob ? URL.createObjectURL(rec.blob) : "",
+      thumbUrl: rec.thumbBlob ? URL.createObjectURL(rec.thumbBlob) : rec.blob ? URL.createObjectURL(rec.blob) : "",
+    };
+    urlCache.set(rec.id, urls);
+  }
+  return {
+    id: rec.id,
+    albumId: rec.albumId,
+    title: rec.title || "",
+    caption: rec.caption || "",
+    takenOn: rec.takenOn || "",
+    width: rec.width || 0,
+    height: rec.height || 0,
+    sortOrder: rec.sortOrder || 0,
+    createdAt: rec.createdAt || "",
+    url: urls.url,
+    thumbUrl: urls.thumbUrl,
+  };
+}
+
+const LocalBackend = {
+  name: "local",
+
+  async init() {
+    const settings = await this.getSettings();
+    if (!settings._seeded) {
+      const existing = await idbAll("albums");
+      if (existing.length === 0) {
+        let i = 0;
+        for (const a of SEED_ALBUMS) {
+          await idbPut("albums", {
+            id: uid(), name: a.name, description: a.description,
+            sortOrder: i++, createdAt: new Date().toISOString(),
+          });
+        }
+      }
+      await idbPut("settings", { key: "site", value: { ...DEFAULT_SETTINGS, ...settings, _seeded: true } });
+    }
+  },
+
+  async getSettings() {
+    const rec = await idbRun("settings", "readonly", (s) => s.get("site"));
+    const value = { ...DEFAULT_SETTINGS, ...(rec?.value || {}) };
+
+    // a capa fica guardada como blob; recriamos a URL a cada sessão
+    if (value.heroPath) {
+      if (heroCache.key !== value.heroPath) {
+        const asset = await idbRun("assets", "readonly", (s) => s.get(value.heroPath));
+        if (asset?.blob) {
+          if (heroCache.url) URL.revokeObjectURL(heroCache.url);
+          heroCache.url = URL.createObjectURL(asset.blob);
+          heroCache.key = value.heroPath;
+        } else {
+          heroCache.url = "";
+          heroCache.key = "";
+          value.heroPath = "";
+        }
+      }
+      value.heroUrl = heroCache.url;
+    } else {
+      value.heroUrl = "";
+    }
+    return value;
+  },
+
+  async saveSettings(patch) {
+    const current = await this.getSettings();
+    const next = { ...current, ...patch };
+    await idbPut("settings", { key: "site", value: next });
+    return next;
+  },
+
+  async setHero(file) {
+    if (!file) {
+      await idbDel("assets", "hero");
+      if (heroCache.url) URL.revokeObjectURL(heroCache.url);
+      heroCache.url = "";
+      heroCache.key = "";
+      return this.saveSettings({ heroUrl: "", heroPath: "" });
+    }
+    const { blob } = await prepareImage(file, 2200, 0.88);
+    if (heroCache.url) URL.revokeObjectURL(heroCache.url);
+    heroCache.url = URL.createObjectURL(blob);
+    heroCache.key = "hero";
+    await idbPut("assets", { key: "hero", blob });
+    return this.saveSettings({ heroUrl: heroCache.url, heroPath: "hero" });
+  },
+
+  async listAlbums() {
+    const all = await idbAll("albums");
+    return all
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name))
+      .map((a) => ({
+        id: a.id, name: a.name, description: a.description || "",
+        coverUrl: a.coverBlob ? (urlCache.get("cover:" + a.id) || (() => {
+          const u = URL.createObjectURL(a.coverBlob);
+          urlCache.set("cover:" + a.id, u);
+          return u;
+        })()) : "",
+        sortOrder: a.sortOrder || 0, createdAt: a.createdAt || "",
+      }));
+  },
+
+  async createAlbum({ name, description = "", coverFile = null }) {
+    const all = await idbAll("albums");
+    const rec = {
+      id: uid(), name: name.trim(), description: description.trim(),
+      sortOrder: all.length, createdAt: new Date().toISOString(),
+    };
+    if (coverFile) {
+      const { blob } = await prepareImage(coverFile, 1400, 0.85);
+      rec.coverBlob = blob;
+    }
+    await idbPut("albums", rec);
+    return rec.id;
+  },
+
+  async updateAlbum(id, patch, coverFile) {
+    const db = await idb();
+    const rec = await idbRun("albums", "readonly", (s) => s.get(id));
+    if (!rec) throw new Error("Álbum não encontrado");
+    if (patch.name !== undefined) rec.name = patch.name.trim();
+    if (patch.description !== undefined) rec.description = patch.description.trim();
+    if (coverFile === null) {
+      delete rec.coverBlob;
+      const u = urlCache.get("cover:" + id);
+      if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
+    } else if (coverFile) {
+      const { blob } = await prepareImage(coverFile, 1400, 0.85);
+      rec.coverBlob = blob;
+      const u = urlCache.get("cover:" + id);
+      if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
+    }
+    await idbPut("albums", rec);
+  },
+
+  async deleteAlbum(id) {
+    const photos = (await idbAll("photos")).filter((p) => p.albumId === id);
+    for (const p of photos) await this.deletePhoto(p.id);
+    const u = urlCache.get("cover:" + id);
+    if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
+    await idbDel("albums", id);
+  },
+
+  async listPhotos(filter = {}) {
+    let all = await idbAll("photos");
+    if (filter.albumId) all = all.filter((p) => p.albumId === filter.albumId);
+    all.sort((a, b) => {
+      const da = a.takenOn || "", db = b.takenOn || "";
+      if (da !== db) return da < db ? 1 : -1;
+      return (b.createdAt || "").localeCompare(a.createdAt || "");
+    });
+    return all.map(localPhotoOut);
+  },
+
+  async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
+    const { blob, width, height } = await prepareImage(file, 2000, 0.86);
+    const thumb = await prepareImage(file, 720, 0.8);
+    const rec = {
+      id: uid(), albumId, title: title.trim(), caption: caption.trim(), takenOn,
+      width, height, blob, thumbBlob: thumb.blob,
+      sortOrder: Date.now(), createdAt: new Date().toISOString(),
+    };
+    await idbPut("photos", rec);
+    return localPhotoOut(rec);
+  },
+
+  async updatePhoto(id, patch) {
+    const rec = await idbRun("photos", "readonly", (s) => s.get(id));
+    if (!rec) throw new Error("Foto não encontrada");
+    Object.assign(rec, patch);
+    await idbPut("photos", rec);
+    return localPhotoOut(rec);
+  },
+
+  async deletePhoto(id) {
+    const u = urlCache.get(id);
+    if (u) {
+      URL.revokeObjectURL(u.url);
+      if (u.thumbUrl !== u.url) URL.revokeObjectURL(u.thumbUrl);
+      urlCache.delete(id);
+    }
+    await idbDel("photos", id);
+  },
+
+  /* autenticação local simples */
+  async signIn(email, password) {
+    if (password !== LOCAL_PASS) throw new Error("Senha incorreta.");
+    sessionStorage.setItem("memorias-local-auth", "1");
+    return { email: email || "local" };
+  },
+  async signOut() {
+    sessionStorage.removeItem("memorias-local-auth");
+  },
+  async getUser() {
+    return sessionStorage.getItem("memorias-local-auth") ? { email: "local" } : null;
+  },
+  onAuth(cb) { cb(null); },
+};
+
+/* ------------------------------------------------------------------ */
+/* Backend: SUPABASE                                                  */
+/* ------------------------------------------------------------------ */
+function rowToPhoto(r) {
+  return {
+    id: r.id,
+    albumId: r.album_id,
+    title: r.title || "",
+    caption: r.caption || "",
+    takenOn: r.taken_on || "",
+    width: r.width || 0,
+    height: r.height || 0,
+    sortOrder: r.sort_order || 0,
+    createdAt: r.created_at || "",
+    url: r.url || "",
+    thumbUrl: r.thumb_url || r.url || "",
+    storagePath: r.storage_path || "",
+    thumbPath: r.thumb_path || "",
+  };
+}
+
+function makeSupabaseBackend(client) {
+  const B = {
+    name: "supabase",
+    client,
+
+    async init() {
+      const { data } = await this.getSettings();
+      if (!data || !data.names) await this.saveSettings(DEFAULT_SETTINGS);
+      const { data: albums, error } = await client.from("albums").select("id").limit(1);
+      if (!error && (!albums || albums.length === 0)) {
+        let i = 0;
+        for (const a of SEED_ALBUMS) {
+          await client.from("albums").insert({ name: a.name, description: a.description, sort_order: i++ });
+        }
+      }
+    },
+
+    async getSettings() {
+      const { data, error } = await client.from("settings").select("value").eq("id", "site").maybeSingle();
+      if (error) throw error;
+      return { ...DEFAULT_SETTINGS, ...(data?.value || {}) };
+    },
+
+    async saveSettings(patch) {
+      const current = await this.getSettings();
+      const next = { ...current, ...patch };
+      const { error } = await client.from("settings").upsert({ id: "site", value: next });
+      if (error) throw error;
+      return next;
+    },
+
+    async setHero(file) {
+      if (!file) return this.saveSettings({ heroUrl: "", heroPath: "" });
+      const { blob } = await prepareImage(file, 2200, 0.88);
+      const path = `capa/hero-${uid()}.jpg`;
+      const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (up.error) throw up.error;
+      const { data } = client.storage.from(BUCKET).getPublicUrl(path);
+      return this.saveSettings({ heroUrl: data.publicUrl, heroPath: path });
+    },
+
+    async listAlbums() {
+      const { data, error } = await client
+        .from("albums")
+        .select("id,name,description,cover_url,cover_path,sort_order,created_at")
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true });
+      if (error) throw error;
+      return (data || []).map((a) => ({
+        id: a.id, name: a.name, description: a.description || "",
+        coverUrl: a.cover_url || "", coverPath: a.cover_path || "",
+        sortOrder: a.sort_order || 0, createdAt: a.created_at || "",
+      }));
+    },
+
+    async createAlbum({ name, description = "", coverFile = null }) {
+      let cover_url = "", cover_path = "";
+      if (coverFile) {
+        const { blob } = await prepareImage(coverFile, 1400, 0.85);
+        cover_path = `capas/${uid()}.jpg`;
+        const up = await client.storage.from(BUCKET).upload(cover_path, blob, { contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+        cover_url = client.storage.from(BUCKET).getPublicUrl(cover_path).data.publicUrl;
+      }
+      const { count } = await client.from("albums").select("id", { count: "exact", head: true });
+      const { data, error } = await client
+        .from("albums")
+        .insert({ name: name.trim(), description: description.trim(), cover_url, cover_path, sort_order: count || 0 })
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data.id;
+    },
+
+    async updateAlbum(id, patch, coverFile) {
+      const upd = {};
+      if (patch.name !== undefined) upd.name = patch.name.trim();
+      if (patch.description !== undefined) upd.description = patch.description.trim();
+      if (coverFile === null) {
+        upd.cover_url = "";
+        upd.cover_path = "";
+      } else if (coverFile) {
+        const { blob } = await prepareImage(coverFile, 1400, 0.85);
+        const path = `capas/${uid()}.jpg`;
+        const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+        upd.cover_path = path;
+        upd.cover_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      }
+      const { error } = await client.from("albums").update(upd).eq("id", id);
+      if (error) throw error;
+    },
+
+    async deleteAlbum(id) {
+      const { data: photos } = await client.from("photos").select("storage_path,thumb_path").eq("album_id", id);
+      const paths = [];
+      for (const p of photos || []) {
+        if (p.storage_path) paths.push(p.storage_path);
+        if (p.thumb_path) paths.push(p.thumb_path);
+      }
+      if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
+      const { error } = await client.from("albums").delete().eq("id", id);
+      if (error) throw error;
+    },
+
+    async listPhotos(filter = {}) {
+      let q = client
+        .from("photos")
+        .select("id,album_id,title,caption,taken_on,url,thumb_url,storage_path,thumb_path,width,height,sort_order,created_at");
+      if (filter.albumId) q = q.eq("album_id", filter.albumId);
+      q = q.order("taken_on", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
+      const { data, error } = await q;
+      if (error) throw error;
+      return (data || []).map(rowToPhoto);
+    },
+
+    async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
+      const { blob, width, height } = await prepareImage(file, 2000, 0.86);
+      const thumb = await prepareImage(file, 720, 0.8);
+      const base = `${albumId}/${uid()}`;
+      const storage_path = `${base}.jpg`;
+      const thumb_path = `${base}_t.jpg`;
+
+      const u1 = await client.storage.from(BUCKET).upload(storage_path, blob, { contentType: "image/jpeg" });
+      if (u1.error) throw u1.error;
+      const u2 = await client.storage.from(BUCKET).upload(thumb_path, thumb.blob, { contentType: "image/jpeg" });
+      if (u2.error) throw u2.error;
+
+      const url = client.storage.from(BUCKET).getPublicUrl(storage_path).data.publicUrl;
+      const thumb_url = client.storage.from(BUCKET).getPublicUrl(thumb_path).data.publicUrl;
+
+      const { data, error } = await client
+        .from("photos")
+        .insert({
+          album_id: albumId,
+          title: title.trim(),
+          caption: caption.trim(),
+          taken_on: takenOn || null,
+          url, thumb_url, storage_path, thumb_path, width, height,
+          sort_order: Date.now(),
+        })
+        .select("*")
+        .single();
+      if (error) {
+        await client.storage.from(BUCKET).remove([storage_path, thumb_path]).catch(() => {});
+        throw error;
+      }
+      return rowToPhoto(data);
+    },
+
+    async updatePhoto(id, patch) {
+      const upd = {};
+      if (patch.title !== undefined) upd.title = patch.title;
+      if (patch.caption !== undefined) upd.caption = patch.caption;
+      if (patch.takenOn !== undefined) upd.taken_on = patch.takenOn || null;
+      if (patch.albumId !== undefined) upd.album_id = patch.albumId;
+      const { data, error } = await client.from("photos").update(upd).eq("id", id).select("*").single();
+      if (error) throw error;
+      return rowToPhoto(data);
+    },
+
+    async deletePhoto(id) {
+      const { data: row } = await client.from("photos").select("storage_path,thumb_path").eq("id", id).maybeSingle();
+      if (row) {
+        const paths = [row.storage_path, row.thumb_path].filter(Boolean);
+        if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
+      }
+      const { error } = await client.from("photos").delete().eq("id", id);
+      if (error) throw error;
+    },
+
+    async signIn(email, password) {
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
+      return data.user;
+    },
+    async signOut() {
+      await client.auth.signOut();
+    },
+    async getUser() {
+      const { data } = await client.auth.getUser();
+      return data?.user || null;
+    },
+    onAuth(cb) {
+      client.auth.onAuthStateChange((_e, session) => cb(session?.user || null));
+    },
+  };
+  return B;
+}
+
+/* ------------------------------------------------------------------ */
+/* Store público                                                      */
+/* ------------------------------------------------------------------ */
+export const Store = {
+  mode: "local",
+  fallback: false,
+  backend: LocalBackend,
+
+  async init() {
+    if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+      try {
+        const mod = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+        const client = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        this.backend = makeSupabaseBackend(client);
+        this.mode = "supabase";
+      } catch (e) {
+        console.warn("Supabase indisponível, usando modo local:", e);
+        this.fallback = true;
+      }
+    }
+    await this.backend.init();
+    return this;
+  },
+
+  getSettings() { return this.backend.getSettings(); },
+  saveSettings(p) { return this.backend.saveSettings(p); },
+  setHero(f) { return this.backend.setHero(f); },
+  listAlbums() { return this.backend.listAlbums(); },
+  createAlbum(a) { return this.backend.createAlbum(a); },
+  updateAlbum(id, p, c) { return this.backend.updateAlbum(id, p, c); },
+  deleteAlbum(id) { return this.backend.deleteAlbum(id); },
+  listPhotos(f) { return this.backend.listPhotos(f); },
+  createPhoto(p) { return this.backend.createPhoto(p); },
+  updatePhoto(id, p) { return this.backend.updatePhoto(id, p); },
+  deletePhoto(id) { return this.backend.deletePhoto(id); },
+  signIn(e, p) { return this.backend.signIn(e, p); },
+  signOut() { return this.backend.signOut(); },
+  getUser() { return this.backend.getUser(); },
+  onAuth(cb) { return this.backend.onAuth(cb); },
+};

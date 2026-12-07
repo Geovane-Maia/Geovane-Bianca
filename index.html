@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nosso Álbum · Geovane &amp; Bianca</title>
+  <meta name="description" content="Um álbum de fotos e diário de memórias de Geovane e Bianca." />
+  <meta name="theme-color" content="#FDFBF8" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤍</text></svg>" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <!-- ░░ NAV ░░ -->
+  <header class="nav" id="nav">
+    <a class="nav__brand" href="#/" aria-label="Início">
+      <span class="nav__initials" data-initials>A &amp; B</span>
+    </a>
+    <nav class="nav__links">
+      <button type="button" class="nav__link" data-scroll="hero">Início</button>
+      <button type="button" class="nav__link" data-scroll="albuns">Álbuns</button>
+      <button type="button" class="nav__link" data-scroll="memorias">Memórias</button>
+      <a class="nav__link nav__link--admin" href="admin.html" title="Área do casal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.3-9A5.4 5.4 0 0 1 12 6.4 5.4 5.4 0 0 1 21.3 12c-1.8 4.3-9.3 9-9.3 9z"/></svg>
+        <span>Entrar</span>
+      </a>
+    </nav>
+  </header>
+
+  <!-- ░░ HERO ░░ -->
+  <section class="hero" id="hero">
+    <div class="hero__bg" id="heroBg"></div>
+    <div class="hero__veil"></div>
+
+    <div class="hero__content">
+      <p class="eyebrow hero__eyebrow">Nosso álbum de memórias</p>
+
+      <h1 class="hero__names">
+        <span data-name-a>Geovane</span>
+        <span class="hero__amp">&amp;</span>
+        <span data-name-b>Bianca</span>
+      </h1>
+
+      <p class="hero__phrase" id="heroPhrase">Cada foto é um pedaço da nossa história.</p>
+
+      <div class="counter" id="counter" hidden>
+        <div class="counter__item">
+          <strong id="cYears">0</strong>
+          <span id="cYearsLabel">anos</span>
+        </div>
+        <div class="counter__sep" aria-hidden="true"></div>
+        <div class="counter__item">
+          <strong id="cMonths">0</strong>
+          <span id="cMonthsLabel">meses</span>
+        </div>
+        <div class="counter__sep" aria-hidden="true"></div>
+        <div class="counter__item">
+          <strong id="cDays">0</strong>
+          <span id="cDaysLabel">dias</span>
+        </div>
+      </div>
+      <p class="counter__since" id="since" hidden></p>
+    </div>
+
+    <button type="button" class="hero__cue" data-scroll="albuns" aria-label="Ver álbuns">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+  </section>
+
+  <!-- ░░ CONTEÚDO ░░ -->
+  <main id="siteMain">
+    <section class="section" id="albuns">
+      <header class="section__head reveal">
+        <p class="eyebrow">Explore</p>
+        <h2>Nossos álbuns</h2>
+        <p class="section__sub">Cada capítulo guarda um tipo de memória.</p>
+      </header>
+      <div class="album-grid" id="albumGrid"></div>
+      <p class="empty" id="albumsEmpty" hidden>
+        Ainda não há álbuns. Entre na área do casal para criar o primeiro. 🤍
+      </p>
+    </section>
+
+    <section class="section section--memorias" id="memorias">
+      <header class="section__head reveal">
+        <p class="eyebrow">Diário</p>
+        <h2>Últimas memórias</h2>
+        <p class="section__sub">Um passeio pelas fotos mais recentes.</p>
+      </header>
+      <div class="masonry" id="recentGrid"></div>
+      <p class="empty" id="recentEmpty" hidden>As primeiras memórias aparecerão aqui. ✨</p>
+    </section>
+  </main>
+
+  <!-- ░░ GALERIA DE ÁLBUM ░░ -->
+  <section class="album-view" id="albumView" hidden>
+    <div class="album-view__top">
+      <button type="button" class="btn btn--ghost" id="backBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Voltar
+      </button>
+      <div class="album-view__meta">
+        <p class="eyebrow" id="albumKicker">Álbum</p>
+        <h2 id="albumTitle">—</h2>
+        <p id="albumDesc" class="album-view__desc"></p>
+        <p class="album-view__count" id="albumCount"></p>
+      </div>
+    </div>
+    <div class="masonry" id="photoGrid"></div>
+    <p class="empty" id="albumEmpty" hidden>Este álbum ainda está esperando a primeira foto. 🤍</p>
+  </section>
+
+  <!-- ░░ FOOTER ░░ -->
+  <footer class="footer">
+    <div class="footer__heart" aria-hidden="true">♡</div>
+    <p class="footer__names" data-names>Geovane &amp; Bianca</p>
+    <p class="footer__note" id="footerSince"></p>
+    <a class="footer__admin" href="admin.html">Área do casal</a>
+  </footer>
+
+  <!-- ░░ LIGHTBOX ░░ -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
+    <button class="lightbox__close" id="lbClose" aria-label="Fechar">×</button>
+    <button class="lightbox__nav lightbox__nav--prev" id="lbPrev" aria-label="Foto anterior">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <figure class="lightbox__figure">
+      <img id="lbImg" alt="" />
+      <figcaption class="lightbox__caption">
+        <div class="lightbox__text">
+          <h3 id="lbTitle"></h3>
+          <p class="lightbox__date" id="lbDate"></p>
+          <p class="lightbox__story" id="lbStory"></p>
+        </div>
+        <span class="lightbox__count" id="lbCount"></span>
+      </figcaption>
+    </figure>
+    <button class="lightbox__nav lightbox__nav--next" id="lbNext" aria-label="Próxima foto">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

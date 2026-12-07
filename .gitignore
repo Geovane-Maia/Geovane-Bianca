@@ -1,0 +1,22 @@
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editores
+.vscode/
+.idea/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Builds / temporários
+dist/
+*.zip
+*.log
