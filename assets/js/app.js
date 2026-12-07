@@ -1,5 +1,5 @@
-import { Store } from "./store.js?v=2";
-import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=2";
+import { Store } from "./store.js?v=3";
+import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=3";
 
 const state = {
   settings: {},
@@ -46,14 +46,17 @@ function applySettings(s) {
   $("#heroPhrase").textContent = s.phrase || "";
   $("#footerSince").textContent = s.startDate ? `Desde ${fmtDate(s.startDate)}` : "";
 
+  const bg = $("#heroBg");
   if (s.heroUrl) {
     const img = new Image();
     img.onload = () => {
-      const bg = $("#heroBg");
       bg.style.backgroundImage = `url("${s.heroUrl}")`;
       bg.classList.add("is-loaded");
     };
     img.src = s.heroUrl;
+  } else {
+    bg.style.backgroundImage = "";
+    bg.classList.remove("is-loaded");
   }
   renderCounter(s.startDate);
 }
@@ -67,7 +70,11 @@ function renderCounter(startISO) {
     return;
   }
   const diff = diffYMD(startISO);
-  if (!diff) return;
+  if (!diff) {
+    box.hidden = true;
+    since.hidden = true;
+    return;
+  }
 
   const units = [
     { n: diff.y, one: "ano", many: "anos" },
@@ -96,20 +103,24 @@ function albumCard(album) {
   const count = state.counts.get(album.id) || 0;
   const first = !album.coverUrl ? state.photos.find((p) => p.albumId === album.id) : null;
   const cover = album.coverUrl || first?.thumbUrl || first?.url || "";
-  const media = cover
-    ? `<div class="album-card__media" style="background-image:url('${encodeURI(cover)}')"></div>`
+
+  const btn = el("button", { class: "album-card", type: "button", "data-album": album.id });
+  btn.innerHTML = cover
+    ? `<div class="album-card__media"></div>`
     : `<div class="album-card__media album-card__media--empty">
          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15l-5-5-4 4-2-2-7 7"/></svg>
        </div>`;
+  btn.insertAdjacentHTML(
+    "beforeend",
+    `<span class="album-card__body">
+       <span class="album-card__name">${escapeHtml(album.name)}</span>
+       <span class="album-card__meta">${count} ${plural(count, "foto", "fotos")}</span>
+       ${album.description ? `<span class="album-card__desc">${escapeHtml(album.description)}</span>` : ""}
+     </span>`
+  );
 
-  const btn = el("button", { class: "album-card", type: "button", "data-album": album.id });
-  btn.innerHTML = `
-    ${media}
-    <span class="album-card__body">
-      <span class="album-card__name">${escapeHtml(album.name)}</span>
-      <span class="album-card__meta">${count} ${plural(count, "foto", "fotos")}</span>
-      ${album.description ? `<span class="album-card__desc">${escapeHtml(album.description)}</span>` : ""}
-    </span>`;
+  // aplica a imagem via style (evita quebrar o CSS com aspas na URL)
+  if (cover) btn.querySelector(".album-card__media").style.backgroundImage = `url("${cover}")`;
   return btn;
 }
 
@@ -148,6 +159,15 @@ function photoTile(photo, index, list) {
       open();
     }
   });
+
+  // se a miniatura falhar, tenta a imagem grande
+  const img = fig.querySelector("img");
+  img?.addEventListener("error", () => {
+    if (img.dataset.fallback || !photo.url) return;
+    img.dataset.fallback = "1";
+    img.src = photo.url;
+  });
+
   return fig;
 }
 
@@ -209,7 +229,7 @@ function stepLightbox(delta) {
 
 function closeLightbox() {
   lb.hidden = true;
-  $("#lbImg").src = "";
+  $("#lbImg").removeAttribute("src");
   document.body.style.overflow = "";
   lastFocus?.focus?.();
 }
@@ -248,7 +268,7 @@ function showHome() {
   nav.classList.toggle("nav--solid", window.scrollY > 40);
 }
 
-function showAlbum(album) {
+function showAlbum(album, scroll = true) {
   hero.hidden = true;
   siteMain.hidden = true;
   albumView.hidden = false;
@@ -262,15 +282,15 @@ function showAlbum(album) {
   $("#albumCount").textContent = `${photos.length} ${plural(photos.length, "foto", "fotos")}`;
   renderGrid($("#photoGrid"), photos);
   $("#albumEmpty").hidden = photos.length > 0;
-  window.scrollTo({ top: 0, behavior: "instant" });
+  if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
 }
 
-function route() {
+function route(scroll = true) {
   const hash = decodeURIComponent(location.hash || "");
   const m = hash.match(/^#album\/(.+)$/);
   if (m) {
     const album = state.albums.find((a) => a.id === m[1]);
-    if (album) return showAlbum(album);
+    if (album) return showAlbum(album, scroll);
   }
   showHome();
 }
@@ -290,9 +310,24 @@ $$("[data-scroll]").forEach((btn) => {
 });
 
 $("#backBtn").addEventListener("click", () => {
-  if (history.length > 1) history.back();
-  else location.hash = "";
+  // veio de outra página do próprio site? volta normal.
+  // abriu direto no link do álbum? volta para a capa sem sair do site.
+  let ref = "";
+  try {
+    ref = document.referrer ? new URL(document.referrer).origin : "";
+  } catch {
+    ref = "";
+  }
+  if (ref === location.origin && history.length > 1) {
+    history.back();
+  } else {
+    history.replaceState(null, "", location.pathname + location.search);
+    route(false);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
 });
+
+window.addEventListener("hashchange", () => route(true));
 
 document.addEventListener("click", (e) => {
   const card = e.target.closest("[data-album]");
@@ -331,11 +366,36 @@ function observeReveals() {
 /* ------------------------------------------------------------------ */
 /* Boot                                                               */
 /* ------------------------------------------------------------------ */
+let booted = false;
+let refreshing = false;
+
+function paint() {
+  state.counts.clear();
+  state.photos.forEach((p) => state.counts.set(p.albumId, (state.counts.get(p.albumId) || 0) + 1));
+
+  renderAlbums();
+  renderGrid($("#recentGrid"), state.photos.slice(0, 12));
+  $("#recentEmpty").hidden = state.photos.length > 0;
+}
+
+async function markLoggedIn() {
+  try {
+    const user = await Store.getUser();
+    const label = $(".nav__link--admin span");
+    if (user && label) label.textContent = "Painel";
+  } catch {
+    /* sem sessão: mantém "Entrar" */
+  }
+}
+
 async function boot() {
   try {
     await Store.init();
   } catch (e) {
-    console.error(e);
+    const box = $("#albumsEmpty");
+    box.textContent = e.message || "Não foi possível carregar o álbum. Recarregue a página.";
+    box.hidden = false;
+    return;
   }
 
   try {
@@ -355,20 +415,37 @@ async function boot() {
     return;
   }
 
-  state.counts.clear();
-  state.photos.forEach((p) => state.counts.set(p.albumId, (state.counts.get(p.albumId) || 0) + 1));
-
-  renderAlbums();
-  renderGrid($("#recentGrid"), state.photos.slice(0, 12));
-  $("#recentEmpty").hidden = state.photos.length > 0;
-
+  paint();
   observeReveals();
-  route();
+  route(true);
+  booted = true;
+  markLoggedIn();
+}
+
+/** Atualiza os dados quando o visitante volta para a aba (ex.: depois de subir fotos). */
+async function refreshData() {
+  if (!booted || refreshing || !lb.hidden || document.hidden) return;
+  refreshing = true;
+  try {
+    const [settings, albums, photos] = await Promise.all([
+      Store.getSettings(),
+      Store.listAlbums(),
+      Store.listPhotos(),
+    ]);
+    state.settings = settings;
+    state.albums = albums;
+    state.photos = photos;
+    applySettings(settings);
+    paint();
+    route(false);
+  } catch (e) {
+    console.warn("Não foi possível atualizar o álbum:", e);
+  } finally {
+    refreshing = false;
+  }
 }
 
 boot();
 
-window.addEventListener("focus", async () => {
-  // atualiza o contador se o site ficar aberto por muito tempo
-  renderCounter(state.settings.startDate);
-});
+document.addEventListener("visibilitychange", refreshData);
+window.addEventListener("focus", refreshData);

@@ -28,6 +28,14 @@
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 
+/* âncoras não ficam escondidas atrás da navegação fixa */
+section[id] { scroll-margin-top: 84px; }
+
+:is(button, a, [role="button"]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
 body {
   margin: 0;
   background: var(--cream);

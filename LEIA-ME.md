@@ -22,8 +22,8 @@ Funciona no computador e no celular, com área administrativa protegida por senh
 > **Modo local:** sem as chaves do Supabase, as fotos ficam salvas **só neste navegador**
 > (IndexedDB) e a senha padrão é **`nossamor`** (`LOCAL_PASS` em `config.js`).
 
-> **Cache:** os arquivos JS/CSS usam `?v=2` na URL. Ao alterar o site, aumente esse
-> número nos imports/HTML (ex.: `?v=3`) para o navegador não mostrar a versão antiga.
+> **Cache:** os arquivos JS/CSS usam `?v=3` na URL. Ao alterar o site, aumente esse
+> número nos imports/HTML (ex.: `?v=4`) para o navegador não mostrar a versão antiga.
 
 ---
 
@@ -62,6 +62,10 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 
 4. Recarregue o site. O selo na área do casal deve mudar para **Supabase · nuvem**.
 
+> Neste projeto as chaves **já estão preenchidas** em `assets/js/config.js`.
+> A biblioteca do Supabase também já está dentro do projeto
+> (`assets/vendor/supabase-js-2.120.0.mjs`), então o site não depende de CDN.
+
 > A chave `anon` é pública por design. Quem protege os dados são o **login** + as
 > **políticas de RLS** do `schema.sql` (leitura pública, escrita só logado).
 
@@ -82,26 +86,26 @@ o que deixa o site rápido e economiza o plano gratuito do Supabase.
 
 ---
 
-## 4. Publicar no GitHub
+## 4. Publicar / atualizar no GitHub Pages
 
-O projeto já está com **git inicializado** (branch `main`) e um commit feito,
-além do workflow `.github/workflows/pages.yml` para o GitHub Pages.
+O site **já está publicado** em <https://geovane-maia.github.io/Geovane-Bianca/>.
+O deploy é automático pelo workflow `.github/workflows/pages.yml` (GitHub Actions):
+todo `push` na branch `main` publica a versão nova em ~1 minuto.
 
-**Jeito mais fácil:** dê **duplo clique em `publicar.bat`**.
-Ele instala/usa o GitHub CLI, abre o navegador para você autorizar sua conta
-(`Geovane-Maia`) e então cria o repositório e envia tudo.
+**Para publicar mudanças:**
+1. Dê **duplo clique em `publicar.bat`** (ele faz commit + push).
+2. Acompanhe o deploy em <https://github.com/Geovane-Maia/Geovane-Bianca/actions>.
+3. Recarregue o site com **Ctrl+F5**.
 
-Depois, no GitHub: **Settings → Pages → Source: GitHub Actions**.
-O site fica em `https://geovane-maia.github.io/Geovane-Bianca/`.
+Manualmente, se preferir:
+```bash
+git add -A
+git commit -m "Atualiza álbum"
+git push
+```
 
-> Manualmente, se preferir:
-> ```bash
-> git remote add origin https://github.com/Geovane-Maia/Geovane-Bianca.git
-> git push -u origin main
-> ```
-
-Funciona também em Netlify, Vercel ou Cloudflare Pages: é só arrastar a pasta
-(site estático, sem build).
+> O repositório precisa continuar **público** para o GitHub Pages gratuito.
+> Também funciona em Netlify, Vercel ou Cloudflare Pages (site estático, sem build).
 
 ---
 
@@ -119,28 +123,53 @@ Funciona também em Netlify, Vercel ou Cloudflare Pages: é só arrastar a pasta
 Geovane-Bianca/
 ├─ index.html              ← site público (capa, álbuns, galeria, lightbox)
 ├─ admin.html              ← área do casal (login, upload, edição)
-├─ iniciar.bat             ← sobe um servidor local simples
+├─ iniciar.bat             ← sobe o servidor local (servir.py, sem cache)
+├─ publicar.bat            ← commit + push (Pages atualiza sozinho)
+├─ servir.py               ← servidor local de desenvolvimento
+├─ robots.txt              ← pede aos buscadores para não indexar o painel
 ├─ assets/
 │  ├─ css/style.css        ← visual do site
 │  ├─ css/admin.css        ← visual do painel
+│  ├─ vendor/              ← biblioteca do Supabase (sem CDN)
 │  └─ js/
 │     ├─ config.js         ← SUAS CHAVES DO SUPABASE FICAM AQUI
 │     ├─ store.js          ← dados (Supabase ou IndexedDB local)
 │     ├─ utils.js          ← utilidades (datas, imagens, etc.)
 │     ├─ app.js            ← site público
 │     └─ admin.js          ← painel administrativo
-├─ supabase/schema.sql     ← banco + storage + segurança
+├─ supabase/
+│  ├─ schema.sql           ← banco + storage + segurança
+│  ├─ seguranca-edicao.sql ← restringe a edição ao dono
+│  └─ corrigir-acentos.sql ← correção pontual de textos
 ├─ .github/workflows/pages.yml
 └─ LEIA-ME.md
 ```
 
 ---
 
-## 7. Dicas e segurança
+## 7. Segurança (quem vê e quem edita)
+
+| Ação | Quem pode |
+|---|---|
+| Ver o site, álbuns e fotos | **qualquer pessoa** com o link |
+| Entrar no painel | só quem tem **e-mail + senha** do Supabase |
+| Criar/editar/excluir fotos e álbuns | só o **dono** (uid fixado nas políticas) |
+
+Checklist:
+
+- [x] Leitura pública e escrita bloqueada para visitantes (RLS no banco)
+- [x] Chave `secret` **nunca** fica no site — só a `publishable`/`anon`
+- [ ] Rodar `supabase/seguranca-edicao.sql` no SQL Editor (restrito ao seu usuário)
+- [ ] Desativar cadastro aberto: **Authentication → Sign In / Providers → Allow new users to sign up = OFF**
+
+> Sem os dois últimos itens, alguém poderia criar uma conta no seu projeto e
+> tentar editar o álbum. Com eles, **só o seu login edita**.
+
+Outras dicas:
 
 - Troque a senha do modo local em `assets/js/config.js` (`LOCAL_PASS`).
 - Use uma senha **forte e exclusiva** no usuário do Supabase.
-- Como o álbum é público, evite subir documentos, prints com dados pessoais etc.
-- Se quiser o álbum privado, me avise: dá para exigir login até para visualizar
-  (basta trocar as políticas de leitura `to public` por `to authenticated`).
-- O contador “Juntos há X anos, Y meses e Z dias” usa a data definida em **Aparência**.
+- Como o álbum é público, evite subir documentos ou prints com dados pessoais.
+- Para um álbum **privado**, troque as políticas de leitura de `using (true)`
+  para `to authenticated` (aí até para ver é preciso entrar).
+- O contador “Juntos há X anos, Y meses e Z dias” usa a data de **Aparência**.

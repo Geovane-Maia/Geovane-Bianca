@@ -3,8 +3,8 @@
    - Supabase (nuvem) quando configurado em config.js
    - IndexedDB (local) como fallback / modo demonstração
    ============================================================ */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=2";
-import { prepareImage, uid } from "./utils.js?v=2";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=3";
+import { prepareImage, uid } from "./utils.js?v=3";
 
 const DEFAULT_SETTINGS = {
   names: "Geovane & Bianca",
@@ -319,13 +319,25 @@ function makeSupabaseBackend(client) {
     },
 
     async setHero(file) {
-      if (!file) return this.saveSettings({ heroUrl: "", heroPath: "" });
+      const current = await this.getSettings();
+      const oldPath = current.heroPath || "";
+
+      if (!file) {
+        const next = await this.saveSettings({ heroUrl: "", heroPath: "" });
+        if (oldPath) await client.storage.from(BUCKET).remove([oldPath]).catch(() => {});
+        return next;
+      }
+
       const { blob } = await prepareImage(file, 2200, 0.88);
       const path = `capa/hero-${uid()}.jpg`;
-      const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
       if (up.error) throw up.error;
       const { data } = client.storage.from(BUCKET).getPublicUrl(path);
-      return this.saveSettings({ heroUrl: data.publicUrl, heroPath: path });
+      const next = await this.saveSettings({ heroUrl: data.publicUrl, heroPath: path });
+      if (oldPath && oldPath !== path) {
+        await client.storage.from(BUCKET).remove([oldPath]).catch(() => {});
+      }
+      return next;
     },
 
     async listAlbums() {
@@ -365,6 +377,10 @@ function makeSupabaseBackend(client) {
       const upd = {};
       if (patch.name !== undefined) upd.name = patch.name.trim();
       if (patch.description !== undefined) upd.description = patch.description.trim();
+
+      const { data: old } = await client.from("albums").select("cover_path").eq("id", id).maybeSingle();
+      let newCoverPath = "";
+
       if (coverFile === null) {
         upd.cover_url = "";
         upd.cover_path = "";
@@ -373,23 +389,37 @@ function makeSupabaseBackend(client) {
         const path = `capas/${uid()}.jpg`;
         const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
         if (up.error) throw up.error;
+        newCoverPath = path;
         upd.cover_path = path;
         upd.cover_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
       }
+
       const { error } = await client.from("albums").update(upd).eq("id", id);
-      if (error) throw error;
+      if (error) {
+        if (newCoverPath) await client.storage.from(BUCKET).remove([newCoverPath]).catch(() => {});
+        throw error;
+      }
+
+      const oldPath = old?.cover_path || "";
+      if (oldPath && oldPath !== newCoverPath) {
+        await client.storage.from(BUCKET).remove([oldPath]).catch(() => {});
+      }
     },
 
     async deleteAlbum(id) {
       const { data: photos } = await client.from("photos").select("storage_path,thumb_path").eq("album_id", id);
+      const { data: album } = await client.from("albums").select("cover_path").eq("id", id).maybeSingle();
+
       const paths = [];
       for (const p of photos || []) {
         if (p.storage_path) paths.push(p.storage_path);
         if (p.thumb_path) paths.push(p.thumb_path);
       }
-      if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
+      if (album?.cover_path) paths.push(album.cover_path);
+
       const { error } = await client.from("albums").delete().eq("id", id);
       if (error) throw error;
+      if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
     },
 
     async listPhotos(filter = {}) {
@@ -413,7 +443,10 @@ function makeSupabaseBackend(client) {
       const u1 = await client.storage.from(BUCKET).upload(storage_path, blob, { contentType: "image/jpeg" });
       if (u1.error) throw u1.error;
       const u2 = await client.storage.from(BUCKET).upload(thumb_path, thumb.blob, { contentType: "image/jpeg" });
-      if (u2.error) throw u2.error;
+      if (u2.error) {
+        await client.storage.from(BUCKET).remove([storage_path]).catch(() => {});
+        throw u2.error;
+      }
 
       const url = client.storage.from(BUCKET).getPublicUrl(storage_path).data.publicUrl;
       const thumb_url = client.storage.from(BUCKET).getPublicUrl(thumb_path).data.publicUrl;
@@ -450,17 +483,26 @@ function makeSupabaseBackend(client) {
 
     async deletePhoto(id) {
       const { data: row } = await client.from("photos").select("storage_path,thumb_path").eq("id", id).maybeSingle();
-      if (row) {
-        const paths = [row.storage_path, row.thumb_path].filter(Boolean);
-        if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
-      }
+
+      // apaga a linha primeiro (se falhar, a foto continua visível e íntegra)
       const { error } = await client.from("photos").delete().eq("id", id);
       if (error) throw error;
+
+      const paths = [row?.storage_path, row?.thumb_path].filter(Boolean);
+      if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
     },
 
     async signIn(email, password) {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
+      if (error) {
+        const msg = error.message || "";
+        if (msg === "Invalid login credentials") throw new Error("E-mail ou senha incorretos.");
+        if (/email not confirmed/i.test(msg)) {
+          throw new Error("E-mail ainda não confirmado. No Supabase, confirme o usuário ou marque “Auto Confirm User”.");
+        }
+        if (/rate limit|too many/i.test(msg)) throw new Error("Muitas tentativas. Aguarde alguns minutos e tente de novo.");
+        throw new Error(msg);
+      }
       return data.user;
     },
     async signOut() {
@@ -482,19 +524,24 @@ function makeSupabaseBackend(client) {
 /* ------------------------------------------------------------------ */
 export const Store = {
   mode: "local",
-  fallback: false,
+  error: null,
   backend: LocalBackend,
 
   async init() {
     if (SUPABASE_URL && SUPABASE_ANON_KEY) {
       try {
-        const mod = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+        // Biblioteca versionada dentro do projeto (assets/vendor):
+        // o site não quebra se o CDN estiver fora do ar ou bloqueado.
+        const mod = await import("../vendor/supabase-js-2.120.0.mjs");
         const client = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         this.backend = makeSupabaseBackend(client);
         this.mode = "supabase";
       } catch (e) {
-        console.warn("Supabase indisponível, usando modo local:", e);
-        this.fallback = true;
+        console.error("Falha ao iniciar o Supabase:", e);
+        this.error = new Error(
+          "Não foi possível carregar a biblioteca do Supabase. Verifique sua conexão e recarregue a página."
+        );
+        throw this.error;
       }
     }
     await this.backend.init();

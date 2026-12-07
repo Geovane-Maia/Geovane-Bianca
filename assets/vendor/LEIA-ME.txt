@@ -1,0 +1,22 @@
+Biblioteca do Supabase (JavaScript) usada pelo site
+====================================================
+
+Arquivo: supabase-js-2.120.0.mjs
+Versão:  2.120.0
+Origem:  https://esm.sh/@supabase/supabase-js@2.120.0?bundle
+
+Por que está aqui?
+------------------
+O site importa esta cópia local (assets/vendor) em vez de buscar no CDN.
+Assim ele não quebra se o CDN estiver fora do ar, bloqueado por firewall
+ou se a versão mais nova do pacote tiver alguma mudança incompatível.
+
+Como atualizar (só se precisar):
+--------------------------------
+1. Baixe a versão nova:
+   https://esm.sh/@supabase/supabase-js@<VERSAO>?bundle
+   (abra a URL, copie o conteúdo do arquivo .bundle.mjs indicado)
+2. Salve aqui como supabase-js-<VERSAO>.mjs
+3. Atualize o import em assets/js/store.js
+4. Aumente o ?v= dos imports (ex.: ?v=4) para furar o cache
+5. Teste login + upload antes de publicar

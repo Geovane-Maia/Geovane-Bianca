@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/style.css?v=2" />
-  <link rel="stylesheet" href="assets/css/admin.css?v=2" />
+  <link rel="stylesheet" href="assets/css/style.css?v=3" />
+  <link rel="stylesheet" href="assets/css/admin.css?v=3" />
 </head>
 <body class="admin-body">
   <header class="adm-top">
@@ -56,14 +56,14 @@
 
     <!-- ░░ PAINEL ░░ -->
     <section id="adminView" hidden>
-      <nav class="tabs" role="tablist">
-        <button type="button" class="tab is-active" data-tab="fotos" role="tab">Fotos</button>
-        <button type="button" class="tab" data-tab="albuns" role="tab">Álbuns</button>
-        <button type="button" class="tab" data-tab="aparencia" role="tab">Aparência</button>
+      <nav class="tabs" role="tablist" aria-label="Seções do painel">
+        <button type="button" class="tab is-active" id="tab-fotos" data-tab="fotos" role="tab" aria-selected="true" aria-controls="panel-fotos">Fotos</button>
+        <button type="button" class="tab" id="tab-albuns" data-tab="albuns" role="tab" aria-selected="false" aria-controls="panel-albuns">Álbuns</button>
+        <button type="button" class="tab" id="tab-aparencia" data-tab="aparencia" role="tab" aria-selected="false" aria-controls="panel-aparencia">Aparência</button>
       </nav>
 
       <!-- FOTOS -->
-      <section class="panel" id="panel-fotos">
+      <section class="panel" id="panel-fotos" role="tabpanel" aria-labelledby="tab-fotos">
         <header class="panel__head">
           <div>
             <h2>Adicionar fotos</h2>
@@ -103,7 +103,7 @@
       </section>
 
       <!-- ÁLBUNS -->
-      <section class="panel" id="panel-albuns" hidden>
+      <section class="panel" id="panel-albuns" role="tabpanel" aria-labelledby="tab-albuns" hidden>
         <header class="panel__head">
           <div>
             <h2>Álbuns</h2>
@@ -135,7 +135,7 @@
       </section>
 
       <!-- APARÊNCIA -->
-      <section class="panel" id="panel-aparencia" hidden>
+      <section class="panel" id="panel-aparencia" role="tabpanel" aria-labelledby="tab-aparencia" hidden>
         <header class="panel__head">
           <div>
             <h2>Aparência do site</h2>
@@ -268,6 +268,6 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script type="module" src="assets/js/admin.js?v=2"></script>
+  <script type="module" src="assets/js/admin.js?v=3"></script>
 </body>
 </html>

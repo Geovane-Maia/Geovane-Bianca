@@ -1,0 +1,5 @@
+# Álbum público: todo mundo pode ver, ninguém precisa indexar o painel
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /supabase/

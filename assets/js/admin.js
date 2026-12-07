@@ -1,5 +1,5 @@
-import { Store } from "./store.js?v=2";
-import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=2";
+import { Store } from "./store.js?v=3";
+import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=3";
 
 const state = {
   albums: [],
@@ -8,6 +8,7 @@ const state = {
   staged: [],
   editingPhoto: null,
   editingAlbum: null,
+  albumCoverClear: false,
   heroFile: null,
   settingsReady: false,
 };
@@ -45,7 +46,10 @@ function fmtSize(bytes) {
 /* ------------------------------------------------------------------ */
 /* autenticação                                                       */
 /* ------------------------------------------------------------------ */
+let adminReady = false;
+
 function showLogin() {
+  adminReady = false;
   $("#loginView").hidden = false;
   $("#adminView").hidden = true;
   $("#logoutBtn").hidden = true;
@@ -53,6 +57,8 @@ function showLogin() {
 }
 
 async function showAdmin() {
+  if (adminReady) return;
+  adminReady = true;
   $("#loginView").hidden = true;
   $("#adminView").hidden = false;
   $("#logoutBtn").hidden = false;
@@ -104,7 +110,11 @@ $("#logoutBtn").addEventListener("click", async () => {
 /* ------------------------------------------------------------------ */
 $$(".tab").forEach((tab) => {
   tab.addEventListener("click", () => {
-    $$(".tab").forEach((t) => t.classList.toggle("is-active", t === tab));
+    $$(".tab").forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    });
     $$(".panel").forEach((p) => (p.hidden = p.id !== `panel-${tab.dataset.tab}`));
     if (tab.dataset.tab === "aparencia") loadSettingsForm();
   });
@@ -373,6 +383,12 @@ function renderPhotos() {
           <button class="mini-btn mini-btn--danger" type="button" data-del-photo="${p.id}">Excluir</button>
         </div>
       </div>`;
+    const img = card.querySelector("img");
+    img?.addEventListener("error", () => {
+      if (img.dataset.fallback || !p.url) return;
+      img.dataset.fallback = "1";
+      img.src = p.url;
+    });
     grid.appendChild(card);
   });
 }
@@ -628,8 +644,10 @@ $("#settingsForm").addEventListener("submit", async (e) => {
 /* Modais                                                             */
 /* ------------------------------------------------------------------ */
 function openModal(id) {
-  $(`#${id}`).hidden = false;
+  const modal = $(`#${id}`);
+  modal.hidden = false;
   document.body.style.overflow = "hidden";
+  setTimeout(() => modal.querySelector("input:not([type=file]), textarea, select, button")?.focus(), 40);
 }
 
 function closeModal(id) {
@@ -657,15 +675,33 @@ document.addEventListener("keydown", (e) => {
 /* ------------------------------------------------------------------ */
 /* Boot                                                               */
 /* ------------------------------------------------------------------ */
+window.addEventListener("beforeunload", (e) => {
+  if (!state.staged.length) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
+
 (async function boot() {
   try {
     await Store.init();
   } catch (e) {
     console.error(e);
+    setupAuthUI();
+    showLogin();
+    const err = $("#loginError");
+    err.textContent = e.message || "Não foi possível conectar ao servidor.";
+    err.hidden = false;
+    return;
   }
   setupAuthUI();
 
-  const user = await Store.getUser();
+  let user = null;
+  try {
+    user = await Store.getUser();
+  } catch (e) {
+    console.warn("Não foi possível verificar a sessão:", e);
+  }
+
   if (user) {
     await showAdmin();
   } else {
