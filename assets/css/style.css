@@ -180,12 +180,6 @@ h1, h2, h3 {
   color: #fff;
 }
 
-.hero__eyebrow {
-  color: rgba(255, 255, 255, 0.85);
-  margin-bottom: 18px;
-  animation: rise 1s var(--ease) both;
-}
-
 .eyebrow {
   font-size: 0.72rem;
   letter-spacing: 0.34em;
@@ -193,6 +187,16 @@ h1, h2, h3 {
   font-weight: 400;
   color: var(--gold);
   margin: 0 0 10px;
+}
+
+.hero__eyebrow {
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  margin-bottom: 18px;
+  animation: rise 1s var(--ease) both;
 }
 
 .hero__names {
@@ -643,6 +647,7 @@ h1, h2, h3 {
   .nav__initials { font-size: 1.1rem; padding: 5px 12px; }
   .nav__link { font-size: 0.68rem; letter-spacing: 0.12em; }
   .hero__content { padding: 100px 18px 92px; }
+  .hero__eyebrow { font-size: 0.72rem; letter-spacing: 0.22em; }
   .hero__names { display: flex; flex-direction: column; gap: 2px; font-size: clamp(2.6rem, 14vw, 4rem); }
   .hero__amp { margin: 0; font-size: 0.5em; }
   .counter { display: grid; grid-template-columns: repeat(3, auto); gap: 16px; }
