@@ -465,6 +465,7 @@ const TRACKS = [
   { title: "Tangerina", artist: "Tiago Iorc & DUDA BEAT", src: "assets/audio/tangerina.mp3" },
   { title: "Eu Te Devoro", artist: "Djavan", src: "assets/audio/eu-te-devoro.mp3" },
   { title: "Só Hoje", artist: "Jota Quest", src: "assets/audio/so-hoje.mp3" },
+  { title: "In the Name of Love", artist: "Martin Garrix & Bebe Rexha", src: "assets/audio/in-the-name-of-love.mp3" },
 ];
 
 let bgTrackIndex = 0;
