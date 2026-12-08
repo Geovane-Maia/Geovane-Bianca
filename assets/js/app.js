@@ -462,6 +462,9 @@ const TRACKS = [
   { title: "Segunda-Feira", artist: "Esteban Tavares", src: "assets/audio/segunda-feira.mp3" },
   { title: "Último Romance", artist: "Los Hermanos", src: "assets/audio/ultimo-romance.mp3" },
   { title: "Outra Vida + Por Supuesto", artist: "Nossa Toca (Lucas Mamede)", src: "assets/audio/nossa-toca-medley.mp3" },
+  { title: "Tangerina", artist: "Tiago Iorc & DUDA BEAT", src: "assets/audio/tangerina.mp3" },
+  { title: "Eu Te Devoro", artist: "Djavan", src: "assets/audio/eu-te-devoro.mp3" },
+  { title: "Só Hoje", artist: "Jota Quest", src: "assets/audio/so-hoje.mp3" },
 ];
 
 let bgTrackIndex = 0;
