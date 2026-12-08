@@ -82,7 +82,7 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Escolher a capa de um álbum | **Álbuns** → **Editar** → clique na melhor foto → **Salvar** |
 | Mudar nomes, frase, data de início e foto de capa | **Aparência** |
 | Música de fundo | botão flutuante no rodapé (play / pausa) |
-| Volume da música | botão flutuante (🔊 / 🔇) ao lado do play |
+| Volume da música | botões 🔺 (aumentar) / 🔻 (diminuir) no lugar do auto-falante |
 
 As fotos são **comprimidas automaticamente** (máx. 2000 px + miniatura) antes do envio,
 o que deixa o site rápido e economiza o plano gratuito do Supabase.

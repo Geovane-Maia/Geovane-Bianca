@@ -452,7 +452,7 @@ const bgMusic = {
   ctx: null,
   master: null,
   playing: false,
-  muted: false,
+  volume: 0.18,
   timer: null,
   base: 0,
   evIdx: 0,
@@ -541,7 +541,7 @@ function bgInit() {
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = new AC();
   const master = ctx.createGain();
-  master.gain.value = 0.2;
+  master.gain.value = bgMusic.volume;
   master.connect(ctx.destination);
   bgMusic.ctx = ctx;
   bgMusic.master = master;
@@ -585,19 +585,18 @@ function bgToggle() {
 bgSetPlaying(false);
 $("#bgMusic").addEventListener("click", () => bgToggle());
 
-function bgSetVol(muted) {
-  bgMusic.muted = muted;
-  if (bgMusic.master) bgMusic.master.gain.value = muted ? 0 : 0.18;
-  const btn = document.querySelector("#bgVolBtn");
-  if (btn) btn.textContent = muted ? "🔇" : "🔊";
+function bgSetVolUp() {
+  bgMusic.volume = Math.min(0.9, bgMusic.volume * 1.35);
+  if (bgMusic.master) bgMusic.master.gain.value = bgMusic.volume;
 }
 
-function bgToggleVol() {
-  bgMusic.muted = !bgMusic.muted;
-  bgSetVol(bgMusic.muted);
+function bgSetVolDown() {
+  bgMusic.volume = Math.max(0.02, bgMusic.volume * 0.7);
+  if (bgMusic.master) bgMusic.master.gain.value = bgMusic.volume;
 }
 
-$("#bgVolBtn").addEventListener("click", bgToggleVol);
+$("#bgVolUp").addEventListener("click", bgSetVolUp);
+$("#bgVolDown").addEventListener("click", bgSetVolDown);
 
 boot();
 
