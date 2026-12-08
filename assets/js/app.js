@@ -570,7 +570,9 @@ function bgInit() {
 function bgSetPlaying(p) {
   bgMusic.playing = p;
   const btn = $("#bgMusic");
+  const dock = document.querySelector("#musicDock");
   btn.classList.toggle("is-playing", p);
+  if (dock) dock.classList.toggle("is-playing", p);
   btn.setAttribute("aria-pressed", p ? "true" : "false");
   const play = btn.querySelector(".bg-music__play");
   const pause = btn.querySelector(".bg-music__pause");
@@ -622,16 +624,26 @@ $("#bgMusic").addEventListener("click", () => bgToggle());
 function bgApplyVolume() {
   if (bgAudio) bgAudio.volume = bgMusic.volume;
   if (bgMusic.master) bgMusic.master.gain.value = bgMusic.volume;
+  const range = document.querySelector("#bgVolRange");
+  if (range && document.activeElement !== range) range.value = String(Math.round(bgMusic.volume * 100));
+}
+
+function bgSetVolume(v) {
+  bgMusic.volume = Math.min(1, Math.max(0.02, v));
+  bgApplyVolume();
 }
 
 function bgSetVolUp() {
-  bgMusic.volume = Math.min(1, Math.round(bgMusic.volume * 125) / 100);
-  bgApplyVolume();
+  bgSetVolume(bgMusic.volume * 1.25);
 }
 
 function bgSetVolDown() {
-  bgMusic.volume = Math.max(0.02, Math.round(bgMusic.volume * 80) / 100);
-  bgApplyVolume();
+  bgSetVolume(bgMusic.volume * 0.8);
+}
+
+const bgVolRange = document.querySelector("#bgVolRange");
+if (bgVolRange) {
+  bgVolRange.addEventListener("input", () => bgSetVolume(Number(bgVolRange.value) / 100));
 }
 
 $("#bgVolUp").addEventListener("click", bgSetVolUp);
