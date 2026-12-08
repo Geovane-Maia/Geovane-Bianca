@@ -81,8 +81,8 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Criar álbum novo | **Álbuns** → nome, descrição e capa → **Criar álbum** |
 | Escolher a capa de um álbum | **Álbuns** → **Editar** → clique na melhor foto → **Salvar** |
 | Mudar nomes, frase, data de início e foto de capa | **Aparência** |
-| Música de fundo | "Meu bem (Mandy)" – Banda Catedral (`assets/audio/meu-bem.mp3`), em loop, na pill inferior esquerda (encolhe ao rolar e some na foto em tela cheia) |
-| Volume da música | botões **+** / **−** e slider de volume dentro da pill de música |
+| Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
+| Músicas da playlist | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) |
 
 As fotos são **comprimidas automaticamente** (máx. 2000 px + miniatura) antes do envio,
 o que deixa o site rápido e economiza o plano gratuito do Supabase.

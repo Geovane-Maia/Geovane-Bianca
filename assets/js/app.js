@@ -452,6 +452,20 @@ async function refreshData() {
 /* ------------------------------------------------------------------ */
 const bgAudio = document.querySelector("#bgAudio");
 
+const TRACKS = [
+  { title: "Meu bem", artist: "Banda Catedral", src: "assets/audio/meu-bem.mp3" },
+  { title: "Dois Corações", artist: "Melim", src: "assets/audio/dois-coracoes.mp3" },
+  { title: "Mais do que Imaginei", artist: "Banda Catedral", src: "assets/audio/mais-do-que-imaginei.mp3" },
+  { title: "Se Eu Pudesse", artist: "Banda Catedral", src: "assets/audio/se-eu-pudesse.mp3" },
+  { title: "Trevo (Tu)", artist: "Anavitória", src: "assets/audio/trevo.mp3" },
+  { title: "Você Me Encantou Demais", artist: "Natiruts", src: "assets/audio/voce-me-encantou-demais.mp3" },
+  { title: "Segunda-Feira", artist: "Esteban Tavares", src: "assets/audio/segunda-feira.mp3" },
+  { title: "Último Romance", artist: "Los Hermanos", src: "assets/audio/ultimo-romance.mp3" },
+  { title: "Outra Vida + Por Supuesto", artist: "Nossa Toca (Lucas Mamede)", src: "assets/audio/nossa-toca-medley.mp3" },
+];
+
+let bgTrackIndex = 0;
+
 const bgMusic = {
   ctx: null,
   master: null,
@@ -593,6 +607,24 @@ function bgStartFallback() {
   }
 }
 
+function bgPlayCurrent() {
+  if (!bgAudio) return;
+  bgAudio.volume = bgMusic.volume;
+  const p = bgAudio.play();
+  if (p && typeof p.then === "function") {
+    p.then(() => {
+      bgMusic.mode = "song";
+      bgSetPlaying(true);
+    }).catch(() => {
+      bgMusic.audioFailed = true;
+      bgStartFallback();
+    });
+  } else {
+    bgMusic.mode = "song";
+    bgSetPlaying(true);
+  }
+}
+
 function bgToggle() {
   if (bgMusic.playing) {
     if (bgMusic.mode === "song" && bgAudio) bgAudio.pause();
@@ -601,27 +633,53 @@ function bgToggle() {
     return;
   }
   if (!bgMusic.audioFailed && bgAudio) {
-    bgAudio.volume = bgMusic.volume;
-    const p = bgAudio.play();
-    if (p && typeof p.then === "function") {
-      p.then(() => {
-        bgMusic.mode = "song";
-        bgSetPlaying(true);
-      }).catch(() => {
-        bgMusic.audioFailed = true;
-        bgStartFallback();
-      });
-    } else {
-      bgMusic.mode = "song";
-      bgSetPlaying(true);
-    }
+    bgPlayCurrent();
     return;
   }
   bgStartFallback();
 }
 
+function bgRenderTrack() {
+  const tr = TRACKS[bgTrackIndex];
+  const title = document.querySelector(".music-dock__title");
+  const artist = document.querySelector(".music-dock__artist");
+  if (title) title.textContent = tr.title;
+  if (artist) artist.textContent = tr.artist;
+}
+
+function bgLoadTrack(i) {
+  bgTrackIndex = ((i % TRACKS.length) + TRACKS.length) % TRACKS.length;
+  if (bgAudio) {
+    bgAudio.src = TRACKS[bgTrackIndex].src;
+    bgAudio.load();
+  }
+  bgRenderTrack();
+}
+
+function bgNext(play) {
+  bgLoadTrack(bgTrackIndex + 1);
+  if (play) bgPlayCurrent();
+}
+
+function bgPrev() {
+  if (bgAudio && bgAudio.currentTime > 3) {
+    bgAudio.currentTime = 0;
+    return;
+  }
+  bgLoadTrack(bgTrackIndex - 1);
+  if (bgMusic.playing) bgPlayCurrent();
+}
+
 bgSetPlaying(false);
 $("#bgMusic").addEventListener("click", () => bgToggle());
+
+const bgNextBtn = document.querySelector("#bgNext");
+const bgPrevBtn = document.querySelector("#bgPrev");
+if (bgNextBtn) bgNextBtn.addEventListener("click", () => bgNext(bgMusic.playing));
+if (bgPrevBtn) bgPrevBtn.addEventListener("click", () => bgPrev());
+if (bgAudio) bgAudio.addEventListener("ended", () => bgNext(true));
+
+bgRenderTrack();
 
 function bgApplyVolume() {
   if (bgAudio) bgAudio.volume = bgMusic.volume;

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=12" />
+  <link rel="stylesheet" href="assets/css/style.css?v=13" />
 </head>
 <body>
   <!-- ░░ NAV ░░ -->
@@ -145,7 +145,7 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <audio id="bgAudio" src="assets/audio/meu-bem.mp3" preload="auto" loop></audio>
+  <audio id="bgAudio" src="assets/audio/meu-bem.mp3" preload="auto"></audio>
 
   <div class="music-dock" id="musicDock">
     <span class="music-dock__note" aria-hidden="true">
@@ -154,6 +154,18 @@
     <div class="music-dock__meta">
       <span class="music-dock__title">Meu bem</span>
       <span class="music-dock__artist">Banda Catedral</span>
+    </div>
+    <div class="music-dock__transport">
+      <button type="button" id="bgPrev" class="music-dock__btn music-dock__skip" aria-label="Música anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12l-9-6zM7 6h2v12H7z" /></svg>
+      </button>
+      <button type="button" id="bgMusic" class="music-dock__play" aria-label="Música de fundo" aria-pressed="false">
+        <svg class="bg-music__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+        <svg class="bg-music__pause" viewBox="0 0 24 24" aria-hidden="true" style="display: none"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+      </button>
+      <button type="button" id="bgNext" class="music-dock__btn music-dock__skip" aria-label="Próxima música">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12l9-6zM15 6h2v12h-2z" /></svg>
+      </button>
     </div>
     <div class="music-dock__vol">
       <button type="button" id="bgVolDown" class="music-dock__btn" aria-label="Diminuir volume da música">
@@ -164,12 +176,8 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </div>
-    <button type="button" id="bgMusic" class="music-dock__play" aria-label="Música de fundo" aria-pressed="false">
-      <svg class="bg-music__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
-      <svg class="bg-music__pause" viewBox="0 0 24 24" aria-hidden="true" style="display: none"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-    </button>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=10"></script>
+  <script type="module" src="assets/js/app.js?v=11"></script>
 </body>
 </html>
