@@ -191,6 +191,7 @@ function openLightbox(list, index) {
   lastFocus = document.activeElement;
   updateLightbox();
   lb.hidden = false;
+  document.body.classList.add("lb-open");
   document.body.style.overflow = "hidden";
   $("#lbClose").focus();
 }
@@ -230,6 +231,7 @@ function stepLightbox(delta) {
 function closeLightbox() {
   lb.hidden = true;
   $("#lbImg").removeAttribute("src");
+  document.body.classList.remove("lb-open");
   document.body.style.overflow = "";
   lastFocus?.focus?.();
 }
@@ -644,6 +646,23 @@ function bgSetVolDown() {
 const bgVolRange = document.querySelector("#bgVolRange");
 if (bgVolRange) {
   bgVolRange.addEventListener("input", () => bgSetVolume(Number(bgVolRange.value) / 100));
+}
+
+const bgDock = document.querySelector("#musicDock");
+if (bgDock) {
+  const syncDock = () => {
+    bgDock.classList.toggle("is-compact", window.scrollY > 90);
+  };
+  const expandDock = () => bgDock.classList.remove("is-compact");
+  window.addEventListener("scroll", syncDock, { passive: true });
+  syncDock();
+  bgDock.addEventListener("mouseenter", expandDock);
+  bgDock.addEventListener("mouseleave", syncDock);
+  bgDock.addEventListener("focusin", expandDock);
+  bgDock.addEventListener("focusout", (e) => {
+    if (!bgDock.contains(e.relatedTarget)) syncDock();
+  });
+  bgDock.addEventListener("pointerdown", expandDock, { passive: true });
 }
 
 $("#bgVolUp").addEventListener("click", bgSetVolUp);

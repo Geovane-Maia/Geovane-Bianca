@@ -516,7 +516,7 @@ h1, h2, h3 {
 .lightbox {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 130;
   background: rgba(22, 17, 13, 0.94);
   backdrop-filter: blur(6px);
   display: flex;
@@ -629,7 +629,7 @@ h1, h2, h3 {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 10px 30px rgba(20, 12, 6, 0.2);
-  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s, opacity 0.3s, visibility 0.3s, transform 0.3s, gap 0.3s, padding 0.3s;
 }
 
 .music-dock.is-playing {
@@ -654,7 +654,16 @@ h1, h2, h3 {
   50% { transform: scale(1.15); opacity: 1; }
 }
 
-.music-dock__meta { display: grid; gap: 1px; line-height: 1.05; white-space: nowrap; }
+.music-dock__meta {
+  display: grid;
+  gap: 1px;
+  line-height: 1.05;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.3s, max-width 0.35s;
+}
 .music-dock__title { font-size: 0.7rem; font-weight: 500; letter-spacing: 0.02em; }
 .music-dock__artist {
   font-size: 0.56rem;
@@ -663,7 +672,15 @@ h1, h2, h3 {
   opacity: 0.6;
 }
 
-.music-dock__vol { display: flex; align-items: center; gap: 3px; }
+.music-dock__vol {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 260px;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.3s, max-width 0.35s;
+}
 
 .music-dock__btn {
   width: 22px;
@@ -760,6 +777,22 @@ h1, h2, h3 {
 .bg-music__play,
 .bg-music__pause { width: 11px; height: 11px; fill: currentColor; }
 .bg-music__pause { display: none; }
+
+.music-dock.is-compact { gap: 6px; padding: 5px 5px 5px 9px; }
+
+.music-dock.is-compact .music-dock__meta,
+.music-dock.is-compact .music-dock__vol {
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.lb-open .music-dock {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  pointer-events: none;
+}
 
 /* ---------------- Toast ---------------- */
 .toast {
