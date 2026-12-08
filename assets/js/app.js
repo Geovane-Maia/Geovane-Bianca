@@ -1,5 +1,5 @@
-import { Store } from "./store.js?v=4";
-import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=4";
+import { Store } from "./store.js?v=5";
+import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=5";
 
 const state = {
   settings: {},
@@ -229,12 +229,51 @@ function stepLightbox(delta) {
 }
 
 function closeLightbox() {
+  if (document.fullscreenElement === lb) document.exitFullscreen().catch(() => {});
+  lb.classList.remove("is-full");
+  syncFullBtn();
   lb.hidden = true;
   $("#lbImg").removeAttribute("src");
   document.body.classList.remove("lb-open");
   document.body.style.overflow = "";
   lastFocus?.focus?.();
 }
+
+const lbFull = $("#lbFull");
+
+function fullActive() {
+  return document.fullscreenElement === lb || lb.classList.contains("is-full");
+}
+
+function syncFullBtn() {
+  const on = fullActive();
+  lbFull.classList.toggle("is-on", on);
+  lbFull.setAttribute("aria-pressed", String(on));
+  lbFull.setAttribute("aria-label", on ? "Sair da tela cheia" : "Ver em tela cheia");
+  lbFull.title = on ? "Sair da tela cheia (F)" : "Ver em tela cheia (F)";
+}
+
+async function toggleFull() {
+  if (document.fullscreenElement === lb) {
+    try { await document.exitFullscreen(); } catch {}
+    return;
+  }
+  if (lb.classList.contains("is-full")) {
+    lb.classList.remove("is-full");
+    syncFullBtn();
+    return;
+  }
+  if (lb.requestFullscreen) {
+    try { await lb.requestFullscreen(); return; } catch {}
+  }
+  // fallback (navegadores que não permitem tela cheia em elementos)
+  lb.classList.add("is-full");
+  syncFullBtn();
+}
+
+lbFull.addEventListener("click", (e) => { e.stopPropagation(); toggleFull(); });
+$("#lbImg").addEventListener("dblclick", toggleFull);
+document.addEventListener("fullscreenchange", syncFullBtn);
 
 $("#lbClose").addEventListener("click", closeLightbox);
 $("#lbPrev").addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(-1); });
@@ -248,6 +287,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeLightbox();
   if (e.key === "ArrowLeft") stepLightbox(-1);
   if (e.key === "ArrowRight") stepLightbox(1);
+  if (e.key === "f" || e.key === "F") toggleFull();
 });
 
 let touchX = null;

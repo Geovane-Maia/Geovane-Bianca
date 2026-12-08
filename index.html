@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=13" />
+  <link rel="stylesheet" href="assets/css/style.css?v=14" />
 </head>
 <body>
   <!-- ░░ NAV ░░ -->
@@ -124,6 +124,10 @@
   <!-- ░░ LIGHTBOX ░░ -->
   <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
     <button class="lightbox__close" id="lbClose" aria-label="Fechar">×</button>
+    <button class="lightbox__full" id="lbFull" aria-label="Ver em tela cheia" aria-pressed="false" title="Ver em tela cheia (F)">
+      <svg class="lb-full__enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <svg class="lb-full__exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
     <button class="lightbox__nav lightbox__nav--prev" id="lbPrev" aria-label="Foto anterior">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
@@ -178,6 +182,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=12"></script>
+  <script type="module" src="assets/js/app.js?v=13"></script>
 </body>
 </html>

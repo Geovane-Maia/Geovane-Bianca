@@ -86,8 +86,11 @@ export function reorder(list, id, newIndex) {
   return copy;
 }
 
-/** Redimensiona/comprime a imagem no navegador antes de enviar */
-export async function prepareImage(file, maxSide = 2000, quality = 0.85) {
+/** Redimensiona/comprime a imagem no navegador antes de enviar.
+ *  Mantém o arquivo original quando ele já é leve (melhor qualidade possível). */
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+export async function prepareImage(file, maxSide = 3200, quality = 0.94) {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) {
     const url = URL.createObjectURL(file);
@@ -101,8 +104,20 @@ export async function prepareImage(file, maxSide = 2000, quality = 0.85) {
     URL.revokeObjectURL(url);
     return { blob, width: img.naturalWidth, height: img.naturalHeight };
   }
+
+  const w = bitmap.width;
+  const h = bitmap.height;
+  const type = (file.type || "").toLowerCase();
+  const keepable = ["image/jpeg", "image/png", "image/webp"].includes(type);
+
+  // Se a foto já está dentro do limite, enviamos o arquivo original sem recodificar.
+  if (maxSide >= Math.max(w, h) && file.size <= MAX_UPLOAD_BYTES && keepable) {
+    bitmap.close?.();
+    return { blob: file, width: w, height: h, original: true };
+  }
+
   const blob = await drawScaled(bitmap, maxSide, quality);
-  const res = { blob, width: bitmap.width, height: bitmap.height };
+  const res = { blob, width: w, height: h };
   bitmap.close?.();
   return res;
 }
@@ -117,6 +132,9 @@ async function drawScaled(src, maxSide, quality) {
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(src, 0, 0, cw, ch);
   const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", quality));

@@ -4,7 +4,7 @@
    - IndexedDB (local) como fallback / modo demonstração
    ============================================================ */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=4";
-import { prepareImage, uid } from "./utils.js?v=4";
+import { prepareImage, uid } from "./utils.js?v=5";
 
 const DEFAULT_SETTINGS = {
   names: "Geovane & Bianca",
@@ -154,7 +154,7 @@ const LocalBackend = {
       heroCache.key = "";
       return this.saveSettings({ heroUrl: "", heroPath: "" });
     }
-    const { blob } = await prepareImage(file, 2200, 0.88);
+    const { blob } = await prepareImage(file, 2800, 0.92);
     if (heroCache.url) URL.revokeObjectURL(heroCache.url);
     heroCache.url = URL.createObjectURL(blob);
     heroCache.key = "hero";
@@ -222,7 +222,7 @@ const LocalBackend = {
       sortOrder: all.length, createdAt: new Date().toISOString(),
     };
     if (coverFile) {
-      const { blob } = await prepareImage(coverFile, 1400, 0.85);
+      const { blob } = await prepareImage(coverFile, 2000, 0.92);
       rec.coverBlob = blob;
     }
     await idbPut("albums", rec);
@@ -241,7 +241,7 @@ const LocalBackend = {
       const u = urlCache.get("cover:" + id);
       if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
     } else if (coverFile) {
-      const { blob } = await prepareImage(coverFile, 1400, 0.85);
+      const { blob } = await prepareImage(coverFile, 2000, 0.92);
       rec.coverBlob = blob;
       delete rec.coverPhotoId;
       const u = urlCache.get("cover:" + id);
@@ -270,8 +270,8 @@ const LocalBackend = {
   },
 
   async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
-    const { blob, width, height } = await prepareImage(file, 2000, 0.86);
-    const thumb = await prepareImage(file, 720, 0.8);
+    const { blob, width, height } = await prepareImage(file, 3200, 0.94);
+    const thumb = await prepareImage(file, 960, 0.86);
     const rec = {
       id: uid(), albumId, title: title.trim(), caption: caption.trim(), takenOn,
       width, height, blob, thumbBlob: thumb.blob,
@@ -383,9 +383,9 @@ function makeSupabaseBackend(client) {
         return next;
       }
 
-      const { blob } = await prepareImage(file, 2200, 0.88);
+      const { blob } = await prepareImage(file, 2800, 0.92);
       const path = `capa/hero-${uid()}.jpg`;
-      const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+      const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || "image/jpeg" });
       if (up.error) throw up.error;
       const { data } = client.storage.from(BUCKET).getPublicUrl(path);
       const next = await this.saveSettings({ heroUrl: data.publicUrl, heroPath: path });
@@ -412,9 +412,9 @@ function makeSupabaseBackend(client) {
     async createAlbum({ name, description = "", coverFile = null }) {
       let cover_url = "", cover_path = "";
       if (coverFile) {
-        const { blob } = await prepareImage(coverFile, 1400, 0.85);
+        const { blob } = await prepareImage(coverFile, 2000, 0.92);
         cover_path = `capas/${uid()}.jpg`;
-        const up = await client.storage.from(BUCKET).upload(cover_path, blob, { contentType: "image/jpeg" });
+        const up = await client.storage.from(BUCKET).upload(cover_path, blob, { contentType: blob.type || "image/jpeg" });
         if (up.error) throw up.error;
         cover_url = client.storage.from(BUCKET).getPublicUrl(cover_path).data.publicUrl;
       }
@@ -440,9 +440,9 @@ function makeSupabaseBackend(client) {
         upd.cover_url = "";
         upd.cover_path = "";
       } else if (coverFile) {
-        const { blob } = await prepareImage(coverFile, 1400, 0.85);
+        const { blob } = await prepareImage(coverFile, 2000, 0.92);
         const path = `capas/${uid()}.jpg`;
-        const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+        const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || "image/jpeg" });
         if (up.error) throw up.error;
         newCoverPath = path;
         upd.cover_path = path;
@@ -504,13 +504,13 @@ function makeSupabaseBackend(client) {
     },
 
     async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
-      const { blob, width, height } = await prepareImage(file, 2000, 0.86);
-      const thumb = await prepareImage(file, 720, 0.8);
+      const { blob, width, height } = await prepareImage(file, 3200, 0.94);
+      const thumb = await prepareImage(file, 960, 0.86);
       const base = `${albumId}/${uid()}`;
       const storage_path = `${base}.jpg`;
       const thumb_path = `${base}_t.jpg`;
 
-      const u1 = await client.storage.from(BUCKET).upload(storage_path, blob, { contentType: "image/jpeg" });
+      const u1 = await client.storage.from(BUCKET).upload(storage_path, blob, { contentType: blob.type || "image/jpeg" });
       if (u1.error) throw u1.error;
       const u2 = await client.storage.from(BUCKET).upload(thumb_path, thumb.blob, { contentType: "image/jpeg" });
       if (u2.error) {

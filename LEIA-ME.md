@@ -85,8 +85,14 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
 | Músicas da playlist (13) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · Só Hoje (Jota Quest) · In the Name of Love (Martin Garrix & Bebe Rexha) |
 
-As fotos são **comprimidas automaticamente** (máx. 2000 px + miniatura) antes do envio,
-o que deixa o site rápido e economiza o plano gratuito do Supabase.
+| Ver a foto em tela cheia | clique na foto → botão de **expandir** no canto superior (ou tecla **F** / duplo clique na imagem) |
+
+As fotos são **otimizadas com o máximo de qualidade**: se o arquivo já é leve (até 4 MB),
+enviamos o **original sem recodificar**; quando precisa reduzir, usamos alta qualidade
+(até 3200 px + miniatura), mantendo o site rápido e o plano gratuito do Supabase saudável.
+
+O **título é opcional**: nomes automáticos de câmera/celular (ex.: `IMG_0631`) e códigos
+não viram legenda — só aparecem os títulos que você escrever.
 
 A capa de cada álbum pode ser **qualquer foto daquele álbum**: em **Álbuns → Editar**,
 clique na miniatura desejada e salve. Se você excluir a foto usada como capa, o álbum

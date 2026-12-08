@@ -1,5 +1,5 @@
-import { Store } from "./store.js?v=4";
-import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=4";
+import { Store } from "./store.js?v=5";
+import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=5";
 
 const state = {
   albums: [],
@@ -30,8 +30,14 @@ const plural = (n, one, many) => (n === 1 ? one : many);
 const confirmAction = (msg) => window.confirm(msg.replace(/\\n/g, "\n"));
 
 function titleFromName(name) {
-  return name
-    .replace(/\.[^.]+$/, "")
+  const base = name.replace(/\.[^.]+$/, "").trim();
+  // Nomes automáticos (câmera, captura de tela, WhatsApp, UUID) não viram legenda.
+  const auto = /^(img|dsc|dscf|dscn|dcim|pxl|mvimg|screenshot|captura|whatsapp|image|foto|photo|video|vid)(?=[\s_-]|$)/i;
+  const uuid = /^[0-9a-f]{8}[ -][0-9a-f]{4}[ -][0-9a-f]{4}[ -][0-9a-f]{4}[ -][0-9a-f]{12}$/i;
+  const hex = /^[0-9a-f]{16,}$/i;
+  if (auto.test(base) || uuid.test(base) || hex.test(base)) return "";
+
+  return base
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
