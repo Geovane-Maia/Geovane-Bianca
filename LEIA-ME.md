@@ -76,6 +76,7 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Ação | Onde |
 |---|---|
 | Enviar várias fotos | **Fotos** → escolha o álbum → arraste as imagens |
+| Enviar fotos de um álbum específico | **Álbuns** → **Editar** → **Adicionar fotos** (abre a aba Fotos já com o álbum escolhido; também há o botão **Fotos** em cada álbum) |
 | Título, data e história | preencha nos cartões antes de clicar em **Enviar fotos** |
 | Editar/excluir foto | **Fotos** → grade abaixo → **Editar** / **Excluir** |
 | Criar álbum novo | **Álbuns** → nome, descrição e capa → **Criar álbum** |

@@ -109,17 +109,36 @@ $("#logoutBtn").addEventListener("click", async () => {
 /* ------------------------------------------------------------------ */
 /* Tabs                                                               */
 /* ------------------------------------------------------------------ */
-$$(".tab").forEach((tab) => {
-  tab.addEventListener("click", () => {
-    $$(".tab").forEach((t) => {
-      const on = t === tab;
-      t.classList.toggle("is-active", on);
-      t.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    $$(".panel").forEach((p) => (p.hidden = p.id !== `panel-${tab.dataset.tab}`));
-    if (tab.dataset.tab === "aparencia") loadSettingsForm();
+function showTab(name) {
+  $$(".tab").forEach((t) => {
+    const on = t.dataset.tab === name;
+    t.classList.toggle("is-active", on);
+    t.setAttribute("aria-selected", on ? "true" : "false");
   });
+  $$(".panel").forEach((p) => (p.hidden = p.id !== `panel-${name}`));
+  if (name === "aparencia") loadSettingsForm();
+}
+
+$$(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => showTab(tab.dataset.tab));
 });
+
+function goToAlbumPhotos(albumId) {
+  if (!albumId) return;
+  state.albumId = albumId;
+  closeModal("albumModal");
+  showTab("fotos");
+  renderAlbumSelects();
+  renderPhotos();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => {
+    const dz = $("#dropzone");
+    if (dz) {
+      dz.classList.add("is-over");
+      setTimeout(() => dz.classList.remove("is-over"), 900);
+    }
+  }, 350);
+}
 
 /* ------------------------------------------------------------------ */
 /* Carga geral                                                        */
@@ -196,6 +215,7 @@ function renderAlbumList() {
       </div>
       <span class="album-row__count">${n} ${plural(n, "foto", "fotos")}</span>
       <div class="album-row__actions">
+        <button class="mini-btn" type="button" data-add-photos="${album.id}">Fotos</button>
         <button class="mini-btn" type="button" data-edit-album="${album.id}">Editar</button>
         <button class="mini-btn mini-btn--danger" type="button" data-del-album="${album.id}">Excluir</button>
       </div>`;
@@ -417,6 +437,12 @@ document.addEventListener("click", async (e) => {
   const editAlbum = e.target.closest("[data-edit-album]");
   if (editAlbum) openAlbumModal(editAlbum.dataset.editAlbum);
 
+  const addPhotos = e.target.closest("[data-add-photos]");
+  if (addPhotos) {
+    const id = addPhotos.dataset.addPhotos || state.editingAlbum?.id;
+    if (id) goToAlbumPhotos(id);
+  }
+
   const delAlbum = e.target.closest("[data-del-album]");
   if (delAlbum) {
     const album = state.albums.find((a) => a.id === delAlbum.dataset.delAlbum);
@@ -512,7 +538,9 @@ function renderCoverChoices(album) {
   box.innerHTML = "";
   if (!photos.length) {
     box.innerHTML =
-      '<p class="cover-picker__empty">Este álbum ainda não tem fotos. Envie fotos para poder escolher a capa.</p>';
+      '<p class="cover-picker__empty">Este álbum ainda não tem fotos. <button type="button" class="link" data-add-photos="' +
+      album.id +
+      '">Envie fotos</button> para poder escolher a capa.</p>';
     return;
   }
 
@@ -569,6 +597,11 @@ $("#amCoverClear").addEventListener("click", () => {
   $("#amCover").value = "";
   renderCoverChoices(state.editingAlbum);
   toast("Ao salvar, a capa volta a ser a primeira foto do álbum.");
+});
+
+$("#amPhotos").addEventListener("click", () => {
+  const a = state.editingAlbum;
+  if (a) goToAlbumPhotos(a.id);
 });
 
 $("#amSave").addEventListener("click", async () => {
