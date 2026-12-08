@@ -448,17 +448,28 @@ async function refreshData() {
 /* ------------------------------------------------------------------ */
 /* Música de fundo (Web Audio — composição suave tocada no fundo)     */
 /* ------------------------------------------------------------------ */
+const bgAudio = document.querySelector("#bgAudio");
+
 const bgMusic = {
   ctx: null,
   master: null,
   playing: false,
-  volume: 0.18,
+  volume: 0.35,
+  mode: null,
+  audioFailed: false,
   timer: null,
   base: 0,
   evIdx: 0,
   chordStart: 0,
   chordEnd: 0,
 };
+
+if (bgAudio) {
+  bgAudio.volume = bgMusic.volume;
+  bgAudio.addEventListener("error", () => {
+    bgMusic.audioFailed = true;
+  });
+}
 
 const BG = {
   loopDur: 32,
@@ -567,32 +578,60 @@ function bgSetPlaying(p) {
   if (pause) pause.style.display = p ? "inline" : "none";
 }
 
+function bgStartFallback() {
+  if (bgMusic.ctx) {
+    bgMusic.mode = "web";
+    bgMusic.ctx.resume();
+    bgSetPlaying(true);
+  } else {
+    bgMusic.mode = "web";
+    bgInit();
+  }
+}
+
 function bgToggle() {
   if (bgMusic.playing) {
-    if (bgMusic.ctx) bgMusic.ctx.suspend();
+    if (bgMusic.mode === "song" && bgAudio) bgAudio.pause();
+    else if (bgMusic.ctx) bgMusic.ctx.suspend();
     bgSetPlaying(false);
     return;
   }
-  if (bgMusic.ctx) {
-    bgMusic.ctx.resume();
-  } else {
-    bgInit();
+  if (!bgMusic.audioFailed && bgAudio) {
+    bgAudio.volume = bgMusic.volume;
+    const p = bgAudio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        bgMusic.mode = "song";
+        bgSetPlaying(true);
+      }).catch(() => {
+        bgMusic.audioFailed = true;
+        bgStartFallback();
+      });
+    } else {
+      bgMusic.mode = "song";
+      bgSetPlaying(true);
+    }
     return;
   }
-  bgSetPlaying(true);
+  bgStartFallback();
 }
 
 bgSetPlaying(false);
 $("#bgMusic").addEventListener("click", () => bgToggle());
 
-function bgSetVolUp() {
-  bgMusic.volume = Math.min(0.9, bgMusic.volume * 1.35);
+function bgApplyVolume() {
+  if (bgAudio) bgAudio.volume = bgMusic.volume;
   if (bgMusic.master) bgMusic.master.gain.value = bgMusic.volume;
 }
 
+function bgSetVolUp() {
+  bgMusic.volume = Math.min(1, Math.round(bgMusic.volume * 125) / 100);
+  bgApplyVolume();
+}
+
 function bgSetVolDown() {
-  bgMusic.volume = Math.max(0.02, bgMusic.volume * 0.7);
-  if (bgMusic.master) bgMusic.master.gain.value = bgMusic.volume;
+  bgMusic.volume = Math.max(0.02, Math.round(bgMusic.volume * 80) / 100);
+  bgApplyVolume();
 }
 
 $("#bgVolUp").addEventListener("click", bgSetVolUp);
