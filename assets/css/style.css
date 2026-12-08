@@ -615,11 +615,11 @@ h1, h2, h3 {
 /* ---------------- Música de fundo ---------------- */
 .bg-music {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: 16px;
+  bottom: 16px;
   z-index: 120;
-  width: 52px;
-  height: 52px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.4);
   background: rgba(28, 18, 12, 0.45);
@@ -635,16 +635,16 @@ h1, h2, h3 {
 .bg-music:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(185, 154, 95, 0.25); }
 .bg-music.is-playing { background: rgba(120, 84, 40, 0.55); }
 .bg-music__play,
-.bg-music__pause { width: 16px; height: 16px; fill: currentColor; }
+.bg-music__pause { width: 12px; height: 12px; fill: currentColor; }
 .bg-music__pause { display: none; }
 
 .bg-vol-up,
 .bg-vol-down {
   position: fixed;
-  bottom: 18px;
+  bottom: 16px;
   z-index: 120;
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.45);
   background: rgba(28, 18, 12, 0.5);
@@ -657,10 +657,10 @@ h1, h2, h3 {
   -webkit-backdrop-filter: blur(6px);
   transition: transform 0.25s, background 0.25s, border-color 0.25s;
 }
-.bg-vol-up { right: 78px; }
-.bg-vol-down { right: 138px; }
+.bg-vol-up { right: 60px; }
+.bg-vol-down { right: 96px; }
 .bg-vol-up svg,
-.bg-vol-down svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.bg-vol-down svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; }
 .bg-vol-up:hover,
 .bg-vol-down:hover { transform: translateY(-2px) scale(1.05); background: rgba(28, 18, 12, 0.65); }
 .bg-vol-up:focus-visible,
@@ -702,11 +702,12 @@ h1, h2, h3 {
   .nav__link { font-size: 0.68rem; letter-spacing: 0.12em; }
   .hero__content { padding: 100px 18px 92px; }
   .hero__eyebrow { font-size: 0.72rem; letter-spacing: 0.22em; }
-  .bg-vol-up, .bg-vol-down { bottom: 12px; width: 38px; height: 38px; }
-  .bg-vol-up { right: 66px; }
-  .bg-vol-down { right: 108px; }
-  .bg-vol-up svg, .bg-vol-down svg { width: 13px; height: 13px; }
-  .bg-music { right: 14px; bottom: 14px; width: 48px; height: 48px; }
+  .bg-vol-up, .bg-vol-down { bottom: 12px; width: 28px; height: 28px; }
+  .bg-vol-up { right: 52px; }
+  .bg-vol-down { right: 86px; }
+  .bg-vol-up svg, .bg-vol-down svg { width: 9px; height: 9px; }
+  .bg-music { right: 12px; bottom: 12px; width: 34px; height: 34px; }
+  .bg-music__play, .bg-music__pause { width: 11px; height: 11px; }
   .hero__names { display: flex; flex-direction: column; gap: 2px; font-size: clamp(2.6rem, 14vw, 4rem); }
   .hero__amp { margin: 0; font-size: 0.5em; }
   .counter { display: grid; grid-template-columns: repeat(3, auto); gap: 16px; }
