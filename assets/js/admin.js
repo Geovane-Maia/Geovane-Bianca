@@ -1,5 +1,6 @@
 import { Store } from "./store.js?v=5";
 import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=5";
+import { COUNTRIES, countryByCode, flagEmoji } from "./places.js?v=1";
 
 const state = {
   albums: [],
@@ -12,6 +13,8 @@ const state = {
   albumCoverPhoto: null,
   heroFile: null,
   settingsReady: false,
+  settings: {},
+  places: [],
 };
 
 /* ------------------------------------------------------------------ */
@@ -123,6 +126,12 @@ function showTab(name) {
   });
   $$(".panel").forEach((p) => (p.hidden = p.id !== `panel-${name}`));
   if (name === "aparencia") loadSettingsForm();
+  if (name === "lugares") {
+    fillCountrySelect($("#plCountry").value);
+    fillPlacePhotoSelect($("#plPhoto").value);
+    renderAdminPlaces();
+    renderMagnetPreview();
+  }
 }
 
 $$(".tab").forEach((tab) => {
@@ -152,6 +161,8 @@ function goToAlbumPhotos(albumId) {
 async function loadAll() {
   try {
     const settings = await Store.getSettings();
+    state.settings = settings;
+    state.places = Array.isArray(settings.places) ? settings.places : [];
     $("#setNames").value = settings.names || "";
     $$("[data-names]").forEach((n) => (n.textContent = settings.names || "Nosso Álbum"));
 
@@ -165,6 +176,7 @@ async function loadAll() {
     renderAlbumSelects();
     renderAlbumList();
     renderPhotos();
+    renderAdminPlaces();
   } catch (ex) {
     console.error(ex);
     toast("Erro ao carregar dados: " + (ex.message || ex));
@@ -682,6 +694,224 @@ $("#albumForm").addEventListener("submit", async (e) => {
     toast("Erro ao criar álbum: " + (ex.message || ex));
   } finally {
     btn.disabled = false;
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Geladeira de ímãs                                                  */
+/* ------------------------------------------------------------------ */
+function photoOptions() {
+  return (
+    '<option value="">Sem foto</option>' +
+    state.albums
+      .map((a) => {
+        const photos = state.photos.filter((p) => p.albumId === a.id);
+        if (!photos.length) return "";
+        return (
+          `<optgroup label="${escapeHtml(a.name)}">` +
+          photos
+            .map((p) => {
+              const label = p.title || (p.takenOn ? fmtDate(p.takenOn) : "Foto");
+              return `<option value="${p.id}">${escapeHtml(label)}</option>`;
+            })
+            .join("") +
+          "</optgroup>"
+        );
+      })
+      .join("")
+  );
+}
+
+function fillPlacePhotoSelect(selectedId = "") {
+  const sel = $("#plPhoto");
+  if (!sel) return;
+  sel.innerHTML = photoOptions();
+  sel.value = selectedId;
+}
+
+function fillCountrySelect(selected = "") {
+  const sel = $("#plCountry");
+  if (!sel) return;
+  const groups = new Map();
+  COUNTRIES.forEach((c) => {
+    if (!groups.has(c.continent)) groups.set(c.continent, []);
+    groups.get(c.continent).push(c);
+  });
+  sel.innerHTML =
+    '<option value="">🌍 Outro lugar / não sei</option>' +
+    [...groups.entries()]
+      .map(
+        ([continent, list]) =>
+          `<optgroup label="${escapeHtml(continent)}">` +
+          list.map((c) => `<option value="${c.code}">${flagEmoji(c.code)} ${escapeHtml(c.name)}</option>`).join("") +
+          "</optgroup>"
+      )
+      .join("");
+  sel.value = selected;
+}
+
+function renderTravelStats() {
+  const box = $("#travelStats");
+  if (!box) return;
+  if (!state.places.length) {
+    box.innerHTML = "";
+    return;
+  }
+  const countries = new Set(state.places.map((p) => p.country).filter(Boolean));
+  const parts = [];
+  if (countries.size) {
+    parts.push(
+      `<span><strong>${countries.size}</strong> ${countries.size === 1 ? "país" : "países"}</span>`
+    );
+  }
+  parts.push(
+    `<span><strong>${state.places.length}</strong> ${state.places.length === 1 ? "ímã" : "ímãs"}</span>`
+  );
+  box.innerHTML = parts.join('<i aria-hidden="true">·</i>');
+}
+
+function renderMagnetPreview() {
+  const name = $("#plName")?.value.trim() || "Seu lugar";
+  const country = countryByCode($("#plCountry")?.value);
+  const note = $("#plNote")?.value.trim() || "A história aparece aqui.";
+  const photoId = $("#plPhoto")?.value;
+  const photo = state.photos.find((p) => p.id === photoId);
+  const img = photo ? photo.thumbUrl || photo.url : "";
+
+  $("#magnetPreviewName").textContent = name;
+  $("#magnetPreviewMeta").textContent = country ? country.name : "Escolha o país";
+  $("#magnetPreviewNote").textContent = note;
+
+  const media = $("#magnetPreviewMedia");
+  media.innerHTML = img
+    ? `<img src="${img}" alt="" />`
+    : `<span class="magnet__flag" aria-hidden="true">${country ? flagEmoji(country.code) : "🌍"}</span>`;
+}
+
+function renderAdminPlaces() {
+  renderTravelStats();
+  const box = $("#placeListAdmin");
+  if (!box) return;
+  box.innerHTML = "";
+  $("#placesEmpty").hidden = state.places.length > 0;
+
+  state.places.forEach((p) => {
+    const c = countryByCode(p.country);
+    const photo = state.photos.find((x) => x.id === p.photoId);
+    const thumb = photo ? photo.thumbUrl || photo.url : p.photoUrl || "";
+    const row = el("div", { class: "place-row" });
+    row.innerHTML = `
+      <div class="place-row__thumb" aria-hidden="true">${
+        thumb ? `<img src="${thumb}" alt="" loading="lazy" />` : `<span>${c ? flagEmoji(c.code) : "🌍"}</span>`
+      }</div>
+      <div class="place-row__body">
+        <p class="place-row__name">${escapeHtml(p.name)}</p>
+        <p class="place-row__meta">${escapeHtml(c ? c.name : "Outro lugar")}${
+          p.note ? " · " + escapeHtml(p.note) : ""
+        }</p>
+      </div>
+      <div class="album-row__actions">
+        <button class="mini-btn" type="button" data-edit-place="${p.id}">Editar</button>
+        <button class="mini-btn mini-btn--danger" type="button" data-del-place="${p.id}">Excluir</button>
+      </div>`;
+    box.appendChild(row);
+  });
+}
+
+function resetPlaceForm() {
+  $("#plId").value = "";
+  $("#plName").value = "";
+  $("#plNote").value = "";
+  fillCountrySelect("");
+  fillPlacePhotoSelect("");
+  $("#plSaveBtn").textContent = "Adicionar ímã";
+  $("#plCancel").hidden = true;
+  renderMagnetPreview();
+}
+
+function editPlace(id) {
+  const p = state.places.find((x) => x.id === id);
+  if (!p) return;
+  $("#plId").value = p.id;
+  $("#plName").value = p.name || "";
+  $("#plNote").value = p.note || "";
+  fillCountrySelect(p.country || "");
+  fillPlacePhotoSelect(p.photoId || "");
+  $("#plSaveBtn").textContent = "Salvar ímã";
+  $("#plCancel").hidden = false;
+  renderMagnetPreview();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => $("#plName").focus(), 200);
+}
+
+["plName", "plNote"].forEach((id) => $("#" + id).addEventListener("input", renderMagnetPreview));
+$("#plCountry").addEventListener("change", renderMagnetPreview);
+$("#plPhoto").addEventListener("change", renderMagnetPreview);
+
+$("#placeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#plName").value.trim();
+  if (!name) return toast("Dê um nome ao lugar.");
+
+  const id = $("#plId").value || uid();
+  const photoId = $("#plPhoto").value;
+  const photo = state.photos.find((p) => p.id === photoId);
+  const item = {
+    id,
+    name,
+    country: $("#plCountry").value,
+    note: $("#plNote").value.trim(),
+    photoId,
+    photoUrl: photo ? photo.thumbUrl || photo.url : "",
+  };
+
+  const btn = $("#plSaveBtn");
+  const status = $("#placeStatus");
+  btn.disabled = true;
+  status.textContent = "Salvando…";
+  try {
+    const next = state.places.slice();
+    const i = next.findIndex((p) => p.id === id);
+    if (i >= 0) next[i] = item;
+    else next.push(item);
+
+    await Store.saveSettings({ places: next });
+    state.places = next;
+    state.settings.places = next;
+    resetPlaceForm();
+    renderAdminPlaces();
+    status.textContent = "";
+    toast(i >= 0 ? "Ímã atualizado." : "Ímã adicionado. 🧲");
+  } catch (ex) {
+    status.textContent = "";
+    toast("Erro ao salvar: " + (ex.message || ex));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("#plCancel").addEventListener("click", resetPlaceForm);
+
+document.addEventListener("click", async (e) => {
+  const editPl = e.target.closest("[data-edit-place]");
+  if (editPl) return editPlace(editPl.dataset.editPlace);
+
+  const delPl = e.target.closest("[data-del-place]");
+  if (delPl) {
+    const p = state.places.find((x) => x.id === delPl.dataset.delPlace);
+    if (!p) return;
+    if (!confirmAction(`Excluir o ímã "${p.name}"?`)) return;
+    try {
+      const next = state.places.filter((x) => x.id !== p.id);
+      await Store.saveSettings({ places: next });
+      state.places = next;
+      state.settings.places = next;
+      if ($("#plId").value === p.id) resetPlaceForm();
+      renderAdminPlaces();
+      toast("Ímã excluído.");
+    } catch (ex) {
+      toast("Erro ao excluir: " + (ex.message || ex));
+    }
   }
 });
 

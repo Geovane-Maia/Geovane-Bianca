@@ -82,6 +82,8 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Criar álbum novo | **Álbuns** → nome, descrição e capa → **Criar álbum** |
 | Escolher a capa de um álbum | **Álbuns** → **Editar** → clique na melhor foto → **Salvar** |
 | Mudar nomes, frase, data de início e foto de capa | **Aparência** |
+| Adicionar um ímã de viagem | **Viagens** → lugar, país, história e foto (opcional) |
+| Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
 | Músicas da playlist (13) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · Só Hoje (Jota Quest) · In the Name of Love (Martin Garrix & Bebe Rexha) |
 
@@ -98,6 +100,23 @@ A capa de cada álbum pode ser **qualquer foto daquele álbum**: em **Álbuns �
 clique na miniatura desejada e salve. Se você excluir a foto usada como capa, o álbum
 volta sozinho para a primeira foto; também é possível enviar uma imagem só para a capa
 ou remover a capa (voltando à primeira foto).
+
+### Modo cinema
+Na capa do site e no topo de cada álbum existe o botão **Modo cinema**. Ele abre as fotos
+em tela cheia, com passagem automática (6,5 s), movimento suave de zoom e barra de
+progresso. Controles: **anterior / play-pausa / próxima**, música e **fechar**.
+No teclado: `Esc` fecha, `←` / `→` trocam, `Espaço` pausa e `M` liga/desliga a música.
+No celular, arraste para o lado.
+
+### Geladeira de ímãs (Viagens)
+Em **Viagens** cada lugar que vocês já conheceram vira um ímã: escolha o lugar, o país,
+uma história curta e, se quiser, uma foto entre as já enviadas. O painel mostra uma
+**prévia do ímã** enquanto você preenche.
+
+No site, os ímãs aparecem presos na nossa geladeira, cada um com uma leve inclinação,
+a foto (ou a bandeira do país), o nome do lugar e a história. Clicar num ímã com foto
+abre a galeria em tela cheia. O topo da geladeira mostra a coleção:
+**quantos países e quantos ímãs** já foram colados.
 
 ---
 
@@ -150,7 +169,8 @@ Geovane-Bianca/
 │     ├─ config.js         ← SUAS CHAVES DO SUPABASE FICAM AQUI
 │     ├─ store.js          ← dados (Supabase ou IndexedDB local)
 │     ├─ utils.js          ← utilidades (datas, imagens, etc.)
-│     ├─ app.js            ← site público
+│     ├─ places.js         ← países dos ímãs (nome, bandeira, continente)
+│     ├─ app.js            ← site público (galeria, cinema, geladeira)
 │     └─ admin.js          ← painel administrativo
 ├─ supabase/
 │  ├─ schema.sql           ← banco + storage + segurança
@@ -174,8 +194,13 @@ Checklist:
 
 - [x] Leitura pública e escrita bloqueada para visitantes (RLS no banco)
 - [x] Chave `secret` **nunca** fica no site — só a `publishable`/`anon`
-- [ ] Rodar `supabase/seguranca-edicao.sql` no SQL Editor (restrito ao seu usuário)
-- [ ] Desativar cadastro aberto: **Authentication → Sign In / Providers → Allow new users to sign up = OFF**
+- [x] Rodar `supabase/seguranca-edicao.sql` no SQL Editor (restrito ao seu usuário)
+  *(aplicado em 10/12/2026 via `python supabase/aplicar-seguranca.py`: políticas
+  "escrita do dono" ativas em `settings`, `albums`, `photos` e no bucket `memorias`)*
+  *(para aplicar de novo sem abrir o painel: copie `.env.example` para `.env`, cole um
+  token de <https://supabase.com/dashboard/account/tokens> e rode o script acima)*
+- [x] Desativar cadastro aberto: **Authentication → Sign In / Providers → Allow new users to sign up = OFF**
+  *(verificado em 10/12/2026: o servidor responde `disable_signup: true`)*
 
 > Sem os dois últimos itens, alguém poderia criar uma conta no seu projeto e
 > tentar editar o álbum. Com eles, **só o seu login edita**.

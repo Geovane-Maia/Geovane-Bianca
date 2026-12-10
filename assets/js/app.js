@@ -1,5 +1,6 @@
 import { Store } from "./store.js?v=5";
 import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=5";
+import { countryByCode, flagEmoji } from "./places.js?v=1";
 
 const state = {
   settings: {},
@@ -9,6 +10,8 @@ const state = {
   gallery: [],
   index: 0,
 };
+
+let currentAlbumId = "";
 
 const nav = $("#nav");
 const hero = $("#hero");
@@ -318,10 +321,12 @@ function showAlbum(album, scroll = true) {
   nav.classList.add("nav--solid");
 
   const photos = state.photos.filter((p) => p.albumId === album.id);
+  currentAlbumId = album.id;
   $("#albumKicker").textContent = "Álbum";
   $("#albumTitle").textContent = album.name;
   $("#albumDesc").textContent = album.description || "";
   $("#albumCount").textContent = `${photos.length} ${plural(photos.length, "foto", "fotos")}`;
+  $("#albumCinema").hidden = photos.length === 0;
   renderGrid($("#photoGrid"), photos);
   $("#albumEmpty").hidden = photos.length > 0;
   if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
@@ -418,6 +423,13 @@ function paint() {
   renderAlbums();
   renderGrid($("#recentGrid"), state.photos.slice(0, 12));
   $("#recentEmpty").hidden = state.photos.length > 0;
+
+  renderFridge();
+  $("#cinemaStart").hidden = state.photos.length === 0;
+
+  $$('[data-scroll="viagens"]').forEach((b) => (b.hidden = $("#viagens").hidden));
+
+  observeReveals();
 }
 
 async function markLoggedIn() {
@@ -486,6 +498,240 @@ async function refreshData() {
     refreshing = false;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Geladeira de ímãs                                                  */
+/* ------------------------------------------------------------------ */
+let fridgePlaces = [];
+let fridgeSig = "";
+
+function placeImage(p) {
+  const photo = state.photos.find((x) => x.id === p.photoId);
+  return photo ? photo.thumbUrl || photo.url : p.photoUrl || "";
+}
+
+function fridgeSignature(places) {
+  return JSON.stringify(
+    places.map((p) => [p.id, p.name, p.country, p.note, p.photoId, placeImage(p)])
+  );
+}
+
+function renderFridgeStats() {
+  const box = $("#fridgeStats");
+  if (!box) return;
+  const countries = new Set(fridgePlaces.map((p) => p.country).filter(Boolean));
+  const parts = [];
+  if (countries.size) {
+    parts.push(
+      `<span><strong>${countries.size}</strong> ${countries.size === 1 ? "país" : "países"}</span>`
+    );
+  }
+  parts.push(
+    `<span><strong>${fridgePlaces.length}</strong> ${fridgePlaces.length === 1 ? "ímã" : "ímãs"}</span>`
+  );
+  box.innerHTML = parts.join('<i aria-hidden="true">·</i>');
+}
+
+function magnetHtml(p, i) {
+  const c = countryByCode(p.country);
+  const photo = state.photos.find((x) => x.id === p.photoId);
+  const img = photo ? photo.thumbUrl || photo.url : p.photoUrl || "";
+  const tilt = [-2.4, 1.8, -1.2, 2.6, -2, 1.3][i % 6];
+  const open = photo
+    ? `type="button" data-magnet-photo="${photo.id}" aria-label="Abrir a foto de ${escapeHtml(p.name)}"`
+    : "";
+  const tag = photo ? "button" : "div";
+  return `<${tag} class="magnet${photo ? " magnet--photo" : ""}" style="--tilt:${tilt}deg" ${open}>
+    <span class="magnet__cap" aria-hidden="true"></span>
+    <span class="magnet__media">
+      ${
+        img
+          ? `<img src="${img}" alt="" loading="lazy" />`
+          : `<span class="magnet__flag" aria-hidden="true">${c ? flagEmoji(c.code) : "🌍"}</span>`
+      }
+    </span>
+    <span class="magnet__body">
+      <span class="magnet__name">${escapeHtml(p.name)}</span>
+      <span class="magnet__meta">${escapeHtml(c ? c.name : "Outro lugar")}</span>
+      ${p.note ? `<span class="magnet__note">${escapeHtml(p.note)}</span>` : ""}
+    </span>
+  </${tag}>`;
+}
+
+function renderFridge() {
+  const section = $("#viagens");
+  const board = $("#magnetBoard");
+  if (!section || !board) return;
+
+  const places = (state.settings.places || []).filter((p) => p && p.name);
+  fridgePlaces = places;
+  section.hidden = places.length === 0;
+  renderFridgeStats();
+
+  if (!places.length) {
+    board.innerHTML = "";
+    fridgeSig = "";
+    return;
+  }
+
+  const sig = fridgeSignature(places);
+  if (sig === fridgeSig) return;
+  fridgeSig = sig;
+  board.innerHTML = places.map(magnetHtml).join("");
+}
+
+$("#magnetBoard")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-magnet-photo]");
+  if (!btn) return;
+  const p = state.photos.find((x) => x.id === btn.dataset.magnetPhoto);
+  if (!p) return;
+  const photos = state.photos.filter((x) => x.albumId === p.albumId);
+  const index = photos.findIndex((x) => x.id === p.id);
+  if (index >= 0) openLightbox(photos, index);
+});
+
+/* ------------------------------------------------------------------ */
+/* Modo cinema                                                        */
+/* ------------------------------------------------------------------ */
+const CINEMA_DURATION = 6500;
+const cinemaEl = $("#cinema");
+const cinema = { list: [], index: 0, playing: true, timer: null, remaining: CINEMA_DURATION, startedAt: 0 };
+
+function cinemaSyncPlay() {
+  const btn = $("#cinemaPlay");
+  if (!btn) return;
+  const on = cinema.playing;
+  btn.classList.toggle("is-paused", !on);
+  btn.setAttribute("aria-label", on ? "Pausar" : "Continuar");
+  const prog = $("#cinemaProgress");
+  if (prog) prog.style.animationPlayState = on ? "running" : "paused";
+}
+
+function cinemaRestartProgress() {
+  const prog = $("#cinemaProgress");
+  if (!prog) return;
+  prog.style.animation = "none";
+  void prog.offsetWidth;
+  prog.style.animation = "";
+  prog.style.animationDuration = CINEMA_DURATION + "ms";
+  prog.style.animationPlayState = cinema.playing ? "running" : "paused";
+}
+
+function showCinemaSlide() {
+  const p = cinema.list[cinema.index];
+  if (!p) return;
+  const img = $("#cinemaImg");
+  img.classList.remove("is-in");
+  img.src = p.url;
+  img.alt = p.title || "Foto do casal";
+  img.style.animation = "none";
+  void img.offsetWidth;
+  img.style.animation = "";
+  requestAnimationFrame(() => img.classList.add("is-in"));
+
+  $("#cinemaTitle").textContent = p.title || "";
+  $("#cinemaDate").textContent = p.takenOn ? fmtDate(p.takenOn) : "";
+  $("#cinemaCount").textContent = `${cinema.index + 1} / ${cinema.list.length}`;
+  cinemaRestartProgress();
+
+  const next = cinema.list[(cinema.index + 1) % cinema.list.length];
+  if (next?.url) {
+    const pre = new Image();
+    pre.src = next.url;
+  }
+}
+
+function cinemaQueue(delay = CINEMA_DURATION) {
+  clearTimeout(cinema.timer);
+  if (!cinema.playing) return;
+  cinema.remaining = delay;
+  cinema.startedAt = Date.now();
+  cinema.timer = setTimeout(() => {
+    if (!cinema.playing || cinemaEl.hidden) return;
+    cinema.index = (cinema.index + 1) % cinema.list.length;
+    showCinemaSlide();
+    cinemaQueue();
+  }, delay);
+}
+
+function cinemaTogglePlay() {
+  if (!cinema.list.length) return;
+  if (cinema.playing) {
+    clearTimeout(cinema.timer);
+    const elapsed = cinema.startedAt ? Date.now() - cinema.startedAt : 0;
+    cinema.remaining = Math.max(800, cinema.remaining - elapsed);
+    cinema.playing = false;
+    cinemaSyncPlay();
+  } else {
+    cinema.playing = true;
+    cinemaSyncPlay();
+    cinemaQueue(cinema.remaining);
+  }
+}
+
+function cinemaStep(delta) {
+  const n = cinema.list.length;
+  if (n < 2) return;
+  cinema.index = (cinema.index + delta + n) % n;
+  showCinemaSlide();
+  cinemaQueue();
+}
+
+function openCinema(list) {
+  if (!list || !list.length) return toast("Ainda não há fotos para o modo cinema.");
+  cinema.list = list.slice();
+  cinema.index = 0;
+  cinema.playing = true;
+  cinema.remaining = CINEMA_DURATION;
+  cinemaEl.hidden = false;
+  document.body.classList.add("cinema-open");
+  document.body.style.overflow = "hidden";
+  showCinemaSlide();
+  cinemaSyncPlay();
+  cinemaQueue();
+  if (bgMusic && !bgMusic.playing) bgPlayCurrent();
+}
+
+function closeCinema() {
+  clearTimeout(cinema.timer);
+  cinema.timer = null;
+  cinemaEl.hidden = true;
+  $("#cinemaImg").removeAttribute("src");
+  document.body.classList.remove("cinema-open");
+  document.body.style.overflow = "";
+}
+
+$("#cinemaStart")?.addEventListener("click", () => openCinema(state.photos));
+$("#albumCinema")?.addEventListener("click", () => {
+  const photos = state.photos.filter((p) => p.albumId === currentAlbumId);
+  openCinema(photos);
+});
+$("#cinemaClose")?.addEventListener("click", closeCinema);
+$("#cinemaPlay")?.addEventListener("click", cinemaTogglePlay);
+$("#cinemaPrev")?.addEventListener("click", () => cinemaStep(-1));
+$("#cinemaNext")?.addEventListener("click", () => cinemaStep(1));
+$("#cinemaMusic")?.addEventListener("click", () => bgToggle());
+
+document.addEventListener("keydown", (e) => {
+  if (cinemaEl.hidden) return;
+  if (e.key === "Escape") closeCinema();
+  if (e.key === "ArrowLeft") cinemaStep(-1);
+  if (e.key === "ArrowRight") cinemaStep(1);
+  if (e.key === " ") {
+    e.preventDefault();
+    cinemaTogglePlay();
+  }
+  if (e.key === "m" || e.key === "M") bgToggle();
+});
+
+let cinemaTouchX = null;
+cinemaEl.addEventListener("touchstart", (e) => (cinemaTouchX = e.changedTouches[0].clientX), { passive: true });
+cinemaEl.addEventListener("touchend", (e) => {
+  if (cinemaTouchX === null) return;
+  const dx = e.changedTouches[0].clientX - cinemaTouchX;
+  if (Math.abs(dx) > 45) cinemaStep(dx > 0 ? -1 : 1);
+  cinemaTouchX = null;
+});
 
 /* ------------------------------------------------------------------ */
 /* Música de fundo (Web Audio — composição suave tocada no fundo)     */
@@ -638,6 +884,12 @@ function bgSetPlaying(p) {
   const pause = btn.querySelector(".bg-music__pause");
   if (play) play.style.display = p ? "none" : "inline";
   if (pause) pause.style.display = p ? "inline" : "none";
+
+  const cm = document.querySelector("#cinemaMusic");
+  if (cm) {
+    cm.classList.toggle("is-on", p);
+    cm.setAttribute("aria-pressed", String(p));
+  }
 }
 
 function bgStartFallback() {

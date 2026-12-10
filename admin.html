@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/style.css?v=14" />
-  <link rel="stylesheet" href="assets/css/admin.css?v=4" />
+  <link rel="stylesheet" href="assets/css/style.css?v=18" />
+  <link rel="stylesheet" href="assets/css/admin.css?v=7" />
 </head>
 <body class="admin-body">
   <header class="adm-top">
@@ -60,6 +60,7 @@
         <button type="button" class="tab is-active" id="tab-fotos" data-tab="fotos" role="tab" aria-selected="true" aria-controls="panel-fotos">Fotos</button>
         <button type="button" class="tab" id="tab-albuns" data-tab="albuns" role="tab" aria-selected="false" aria-controls="panel-albuns">Álbuns</button>
         <button type="button" class="tab" id="tab-aparencia" data-tab="aparencia" role="tab" aria-selected="false" aria-controls="panel-aparencia">Aparência</button>
+        <button type="button" class="tab" id="tab-lugares" data-tab="lugares" role="tab" aria-selected="false" aria-controls="panel-lugares">Viagens</button>
       </nav>
 
       <!-- FOTOS -->
@@ -189,6 +190,65 @@
           </p>
         </div>
       </section>
+
+      <!-- VIAGENS -->
+      <section class="panel" id="panel-lugares" role="tabpanel" aria-labelledby="tab-lugares" hidden>
+        <header class="panel__head">
+          <div>
+            <h2>Geladeira de ímãs</h2>
+            <p class="panel__hint">Cada lugar visitado vira um ímã na geladeira do site. Escolha o país, conte a história e, se quiser, use uma foto.</p>
+          </div>
+        </header>
+
+        <div class="travel-stats" id="travelStats"></div>
+
+        <div class="magnet-editor">
+          <form id="placeForm" class="form form--card magnet-editor__form">
+            <input type="hidden" id="plId" value="" />
+            <div class="form__row">
+              <label class="field">
+                <span>Lugar *</span>
+                <input type="text" id="plName" maxlength="70" placeholder="Prainha, Paris, Tóquio..." required />
+              </label>
+              <label class="field">
+                <span>País</span>
+                <select id="plCountry"></select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Nossa história nesse lugar</span>
+              <input type="text" id="plNote" maxlength="140" placeholder="Onde vimos o pôr do sol mais bonito" />
+            </label>
+            <label class="field">
+              <span>Foto do ímã (opcional)</span>
+              <select id="plPhoto"></select>
+            </label>
+            <div class="form__actions">
+              <span class="upload-status" id="placeStatus"></span>
+              <button type="button" class="link" id="plCancel" hidden>Cancelar</button>
+              <button type="submit" class="adm-btn" id="plSaveBtn">Adicionar ímã</button>
+            </div>
+          </form>
+
+          <aside class="magnet-preview" aria-live="polite">
+            <p class="magnet-preview__label">Prévia do ímã</p>
+            <div class="magnet magnet-preview__card">
+              <span class="magnet__cap" aria-hidden="true"></span>
+              <span class="magnet__media" id="magnetPreviewMedia">
+                <span class="magnet__flag" id="magnetPreviewFlag" aria-hidden="true">🌍</span>
+              </span>
+              <span class="magnet__body">
+                <span class="magnet__name" id="magnetPreviewName">Seu lugar</span>
+                <span class="magnet__meta" id="magnetPreviewMeta">Escolha o país</span>
+                <span class="magnet__note" id="magnetPreviewNote">A história aparece aqui.</span>
+              </span>
+            </div>
+          </aside>
+        </div>
+
+        <div class="place-rows" id="placeListAdmin"></div>
+        <p class="empty empty--sm" id="placesEmpty" hidden>Nenhum ímã ainda. Adicione o primeiro lugar que vocês conheceram juntos. 🤍</p>
+      </section>
     </section>
   </main>
 
@@ -278,6 +338,6 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script type="module" src="assets/js/admin.js?v=6"></script>
+  <script type="module" src="assets/js/admin.js?v=11"></script>
 </body>
 </html>
