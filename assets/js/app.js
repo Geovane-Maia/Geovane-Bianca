@@ -427,8 +427,6 @@ function paint() {
   renderFridge();
   $("#cinemaStart").hidden = state.photos.length === 0;
 
-  $$('[data-scroll="viagens"]').forEach((b) => (b.hidden = $("#viagens").hidden));
-
   observeReveals();
 }
 
@@ -565,7 +563,13 @@ function renderFridge() {
 
   const places = (state.settings.places || []).filter((p) => p && p.name);
   fridgePlaces = places;
-  section.hidden = places.length === 0;
+
+  // a seção fica sempre visível: sem ímãs aparece uma frase no lugar da geladeira
+  const fridge = section.querySelector(".fridge");
+  const emptyBox = $("#fridgeEmpty");
+  if (fridge) fridge.hidden = places.length === 0;
+  if (emptyBox) emptyBox.hidden = places.length > 0;
+
   renderFridgeStats();
 
   if (!places.length) {
