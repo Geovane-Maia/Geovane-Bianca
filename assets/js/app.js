@@ -35,6 +35,25 @@ function plural(n, one, many) {
   return n === 1 ? one : many;
 }
 
+const REDUCE_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Conta de 0 até o valor, uma vez. */
+function animateNumber(node, to, duration = 900) {
+  if (REDUCE_MOTION.matches || !to) {
+    node.textContent = String(to);
+    return;
+  }
+  const start = performance.now();
+  node.textContent = "0";
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    node.textContent = String(Math.round(to * eased));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /* ------------------------------------------------------------------ */
 /* Configurações / hero / contador                                    */
 /* ------------------------------------------------------------------ */
@@ -93,12 +112,42 @@ function renderCounter(startISO) {
     .join('<div class="counter__sep" aria-hidden="true"></div>');
 
   box.hidden = false;
+  box.querySelectorAll(".counter__item strong").forEach((node, i) => {
+    animateNumber(node, Number(node.textContent) || 0, 900 + i * 140);
+  });
   since.textContent = `Desde ${fmtDate(startISO)} · ${diff.totalDays.toLocaleString("pt-BR")} dias juntos`;
   since.hidden = false;
 
   // reflete também no rodapé se a data mudar
   $("#footerSince").textContent = `Desde ${fmtDate(startISO)}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Paralaxe da capa                                                   */
+/* ------------------------------------------------------------------ */
+const heroBgEl = $("#heroBg");
+let parallaxQueued = false;
+
+function parallaxHero() {
+  if (!heroBgEl || REDUCE_MOTION.matches) return;
+  const y = window.scrollY;
+  if (y > window.innerHeight * 1.1) return;
+  const shift = Math.min(y * 0.22, window.innerHeight * 0.08);
+  heroBgEl.style.translate = `0 ${shift.toFixed(1)}px`;
+}
+
+window.addEventListener(
+  "scroll",
+  () => {
+    if (parallaxQueued) return;
+    parallaxQueued = true;
+    requestAnimationFrame(() => {
+      parallaxQueued = false;
+      parallaxHero();
+    });
+  },
+  { passive: true }
+);
 
 /* ------------------------------------------------------------------ */
 /* Álbuns                                                             */
@@ -131,7 +180,11 @@ function albumCard(album) {
 function renderAlbums() {
   const grid = $("#albumGrid");
   grid.innerHTML = "";
-  state.albums.forEach((a) => grid.appendChild(albumCard(a)));
+  state.albums.forEach((a, i) => {
+    const card = albumCard(a);
+    card.style.setProperty("--i", String(i));   // atraso da entrada escalonada
+    grid.appendChild(card);
+  });
   $("#albumsEmpty").hidden = state.albums.length > 0;
 }
 
@@ -208,7 +261,10 @@ function updateLightbox() {
   img.alt = p.title || "Foto do casal";
   $("#lbTitle").textContent = p.title || "";
   $("#lbDate").textContent = p.takenOn ? fmtDate(p.takenOn) : "";
-  $("#lbStory").textContent = p.caption || "";
+  const story = p.caption || "";
+  $("#lbStory").textContent = story;
+  // letra capitular só em histórias longas, para não ficar estranho em legendas curtas
+  $("#lbStory").classList.toggle("has-dropcap", story.trim().length > 90);
   $("#lbCount").textContent = `${state.index + 1} / ${state.gallery.length}`;
 
   const many = state.gallery.length > 1;

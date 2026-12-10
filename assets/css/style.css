@@ -1338,6 +1338,68 @@ body.cinema-open .music-dock {
   pointer-events: none;
 }
 
+/* ---------------- Acabamento ---------------- */
+/* grão de papel: textura quase invisível sobre o site inteiro */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+
+/* vinheta: escurece de leve os cantos, como numa foto impressa */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: radial-gradient(130% 110% at 50% 8%, transparent 58%, rgba(55, 47, 42, 0.1) 100%);
+}
+
+/* entrada escalonada dos álbuns (o atraso vem do --i posto pelo JS) */
+.album-card {
+  animation: cardIn 0.72s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* hover mais lento nas capas */
+.album-card__media { transition: transform 1.1s var(--ease); }
+.album-card:hover .album-card__media { transform: scale(1.05); }
+
+/* primeira letra grande nas histórias longas do lightbox */
+.lightbox__story.has-dropcap::first-letter {
+  float: left;
+  font-family: var(--serif);
+  font-size: 2.9em;
+  line-height: 0.82;
+  padding: 0.08em 0.14em 0 0;
+  color: var(--gold-soft);
+}
+
+/* brilho dourado que pulsa nos nomes da capa */
+.hero__names {
+  animation: rise 1.15s 0.06s var(--ease) both, glowGold 7s 1.9s ease-in-out 2;
+}
+
+@keyframes glowGold {
+  0%, 100% { text-shadow: 0 6px 40px rgba(0, 0, 0, 0.28); }
+  45% { text-shadow: 0 6px 40px rgba(0, 0, 0, 0.28), 0 0 42px rgba(255, 240, 210, 0.5); }
+}
+
+/* a capa se move em paralaxe (o JS escreve em translate) */
+.hero__bg { will-change: translate; }
+
 /* ---------------- Responsivo ---------------- */
 @media (max-width: 860px) {
   .nav__link--admin span { display: none; }
