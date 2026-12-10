@@ -113,6 +113,11 @@ Em **Viagens** cada lugar que vocês já conheceram vira um ímã: escolha o lug
 uma história curta e, se quiser, uma foto entre as já enviadas. O painel mostra uma
 **prévia do ímã** enquanto você preenche.
 
+Acima da geladeira há um **mapa do mundo**: cada lugar vira um ponto dourado na posição
+do país escolhido. O desenho dos continentes fica dentro do projeto
+(`assets/js/world.js`, gerado por `gerar-mapa.py` a partir do Natural Earth,
+domínio público) — nada de serviço externo nem imagem que possa falhar.
+
 No site, os ímãs aparecem presos na nossa geladeira, cada um com uma leve inclinação,
 a foto (ou a bandeira do país), o nome do lugar e a história. Clicar num ímã com foto
 abre a galeria em tela cheia. O topo da geladeira mostra a coleção:
@@ -160,6 +165,7 @@ Geovane-Bianca/
 ├─ iniciar.bat             ← sobe o servidor local (servir.py, sem cache)
 ├─ publicar.bat            ← commit + push (Pages atualiza sozinho)
 ├─ servir.py               ← servidor local de desenvolvimento
+├─ gerar-mapa.py           ← gera assets/js/world.js (contorno do mapa)
 ├─ robots.txt              ← pede aos buscadores para não indexar o painel
 ├─ assets/
 │  ├─ css/style.css        ← visual do site
@@ -170,6 +176,7 @@ Geovane-Bianca/
 │     ├─ store.js          ← dados (Supabase ou IndexedDB local)
 │     ├─ utils.js          ← utilidades (datas, imagens, etc.)
 │     ├─ places.js         ← países dos ímãs (nome, bandeira, continente)
+│     ├─ world.js          ← contorno dos continentes do mapa (gerado)
 │     ├─ app.js            ← site público (galeria, cinema, geladeira)
 │     └─ admin.js          ← painel administrativo
 ├─ supabase/

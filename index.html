@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=19" />
+  <link rel="stylesheet" href="assets/css/style.css?v=20" />
 </head>
 <body>
   <!-- ░░ NAV ░░ -->
@@ -97,6 +97,13 @@
         <h2>Nossa geladeira de ímãs</h2>
         <p class="section__sub">Cada lugar que já conhecemos juntos virou um ímã na nossa geladeira.</p>
       </header>
+
+      <div class="travel-map reveal" id="travelMap" hidden>
+        <svg class="travel-map__canvas" viewBox="0 0 1000 500" role="img" aria-label="Mapa dos lugares que já visitamos">
+          <path class="travel-map__land" id="mapLand" d="" />
+          <g class="travel-map__pins" id="mapPins"></g>
+        </svg>
+      </div>
 
       <div class="fridge reveal">
         <div class="fridge__top">
@@ -245,6 +252,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=19"></script>
+  <script type="module" src="assets/js/app.js?v=20"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import { Store } from "./store.js?v=5";
 import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=5";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
+import { WORLD_LAND } from "./world.js?v=1";
 
 const state = {
   settings: {},
@@ -556,6 +557,55 @@ function magnetHtml(p, i) {
   </${tag}>`;
 }
 
+/* Mapa equirretangular: mesma projeção do path em world.js */
+function projectPoint(lat, lng) {
+  return [((lng + 180) / 360) * 1000, ((90 - lat) / 180) * 500];
+}
+
+let mapLandDrawn = false;
+
+function renderMap(places) {
+  const land = $("#mapLand");
+  const pins = $("#mapPins");
+  if (!land || !pins) return;
+
+  if (!mapLandDrawn && WORLD_LAND) {
+    land.setAttribute("d", WORLD_LAND);
+    mapLandDrawn = true;
+  }
+
+  // agrupa por país: vários lugares no mesmo país viram pontos vizinhos
+  const groups = new Map();
+  for (const p of places) {
+    const c = countryByCode(p.country);
+    if (!c) continue;
+    if (!groups.has(c.code)) groups.set(c.code, { country: c, list: [] });
+    groups.get(c.code).list.push(p);
+  }
+
+  const out = [];
+  for (const { country, list } of groups.values()) {
+    const [x0, y0] = projectPoint(country.lat, country.lng);
+    list.forEach((p, i) => {
+      let x = x0;
+      let y = y0;
+      if (i > 0) {
+        const ang = (i / list.length) * Math.PI * 2 - Math.PI / 2;
+        x += Math.cos(ang) * 11;
+        y += Math.sin(ang) * 11;
+      }
+      const cx = x.toFixed(1);
+      const cy = y.toFixed(1);
+      out.push(
+        `<g class="map-pin"><circle class="map-pin__halo" cx="${cx}" cy="${cy}" r="8.5"/>` +
+          `<circle class="map-pin__dot" cx="${cx}" cy="${cy}" r="3.4"/>` +
+          `<title>${escapeHtml(p.name)} · ${escapeHtml(country.name)}</title></g>`
+      );
+    });
+  }
+  pins.innerHTML = out.join("");
+}
+
 function renderFridge() {
   const section = $("#viagens");
   const board = $("#magnetBoard");
@@ -567,10 +617,13 @@ function renderFridge() {
   // a seção fica sempre visível: sem ímãs aparece uma frase no lugar da geladeira
   const fridge = section.querySelector(".fridge");
   const emptyBox = $("#fridgeEmpty");
+  const mapBox = $("#travelMap");
   if (fridge) fridge.hidden = places.length === 0;
   if (emptyBox) emptyBox.hidden = places.length > 0;
+  if (mapBox) mapBox.hidden = places.length === 0;
 
   renderFridgeStats();
+  renderMap(places);
 
   if (!places.length) {
     board.innerHTML = "";
