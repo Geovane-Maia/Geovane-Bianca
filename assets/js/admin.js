@@ -15,6 +15,7 @@ const state = {
   settingsReady: false,
   settings: {},
   places: [],
+  selected: new Set(),
 };
 
 /* ------------------------------------------------------------------ */
@@ -243,6 +244,7 @@ function renderAlbumList() {
 
 $("#albumSelect").addEventListener("change", (e) => {
   state.albumId = e.target.value;
+  state.selected.clear();
   renderPhotos();
 });
 
@@ -413,6 +415,9 @@ function renderPhotos() {
   list.forEach((p) => {
     const card = el("article", { class: "admin-card" });
     card.innerHTML = `
+      <label class="admin-card__pick">
+        <input type="checkbox" data-pick="${p.id}" ${state.selected.has(p.id) ? "checked" : ""} aria-label="Selecionar foto" />
+      </label>
       <div class="admin-card__thumb"><img src="${p.thumbUrl || p.url}" alt="" loading="lazy" /></div>
       <div class="admin-card__body">
         <p class="admin-card__title">${escapeHtml(p.title || "Sem título")}</p>
@@ -430,7 +435,93 @@ function renderPhotos() {
     });
     grid.appendChild(card);
   });
+
+  syncBulk();
 }
+
+/* ------------------------------------------------------------------ */
+/* Data em massa                                                      */
+/* ------------------------------------------------------------------ */
+function albumPhotos() {
+  return state.photos.filter((p) => p.albumId === state.albumId);
+}
+
+function pickedPhotos() {
+  return albumPhotos().filter((p) => state.selected.has(p.id));
+}
+
+function syncBulk() {
+  const all = $("#bulkAll");
+  const apply = $("#bulkApply");
+  const clear = $("#bulkClear");
+  if (!all || !apply || !clear) return;
+
+  const list = albumPhotos();
+  const picked = pickedPhotos();
+  all.checked = list.length > 0 && picked.length === list.length;
+  all.indeterminate = picked.length > 0 && picked.length < list.length;
+  all.disabled = list.length === 0;
+  apply.disabled = picked.length === 0;
+  clear.disabled = picked.length === 0;
+  apply.textContent = picked.length ? `Aplicar data (${picked.length})` : "Aplicar data";
+}
+
+async function bulkSetDate(value) {
+  const picked = pickedPhotos();
+  if (!picked.length) return;
+
+  const status = $("#bulkStatus");
+  const apply = $("#bulkApply");
+  apply.disabled = true;
+  let done = 0;
+
+  for (const p of picked) {
+    status.textContent = `Salvando ${done + 1} de ${picked.length}…`;
+    try {
+      await Store.updatePhoto(p.id, { takenOn: value });
+      done++;
+    } catch (ex) {
+      console.error(ex);
+    }
+  }
+
+  state.selected.clear();
+  state.photos = await Store.listPhotos();
+  renderPhotos();
+  renderAlbumList();
+  status.textContent = "";
+  toast(
+    value
+      ? `Data aplicada em ${done} ${plural(done, "foto", "fotos")}.`
+      : `Data removida de ${done} ${plural(done, "foto", "fotos")}.`
+  );
+}
+
+$("#adminPhotoGrid").addEventListener("change", (e) => {
+  const cb = e.target.closest("[data-pick]");
+  if (!cb) return;
+  if (cb.checked) state.selected.add(cb.dataset.pick);
+  else state.selected.delete(cb.dataset.pick);
+  syncBulk();
+});
+
+$("#bulkAll").addEventListener("change", (e) => {
+  const list = albumPhotos();
+  if (e.target.checked) list.forEach((p) => state.selected.add(p.id));
+  else list.forEach((p) => state.selected.delete(p.id));
+  renderPhotos();
+});
+
+$("#bulkApply").addEventListener("click", () => {
+  const value = $("#bulkDate").value;
+  if (!value) return toast("Escolha a data antes de aplicar.");
+  bulkSetDate(value);
+});
+
+$("#bulkClear").addEventListener("click", () => {
+  if (!confirmAction("Remover a data das fotos selecionadas?")) return;
+  bulkSetDate("");
+});
 
 document.addEventListener("click", async (e) => {
   const edit = e.target.closest("[data-edit-photo]");
@@ -444,6 +535,7 @@ document.addEventListener("click", async (e) => {
     try {
       await Store.deletePhoto(photo.id);
       state.photos = state.photos.filter((p) => p.id !== photo.id);
+      state.selected.delete(photo.id);
       renderPhotos();
       renderAlbumList();
       toast("Foto excluída.");

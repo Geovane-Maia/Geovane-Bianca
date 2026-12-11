@@ -79,12 +79,15 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Enviar fotos de um álbum específico | **Álbuns** → **Editar** → **Adicionar fotos** (abre a aba Fotos já com o álbum escolhido; também há o botão **Fotos** em cada álbum) |
 | Título, data e história | preencha nos cartões antes de clicar em **Enviar fotos** |
 | Editar/excluir foto | **Fotos** → grade abaixo → **Editar** / **Excluir** |
+| Colocar a mesma data em várias fotos | **Fotos** → marque as fotos (caixa no canto) → escolha a data → **Aplicar data** |
+| Tirar a data de várias fotos | **Fotos** → marque as fotos → **Limpar data** |
 | Criar álbum novo | **Álbuns** → nome, descrição e capa → **Criar álbum** |
 | Escolher a capa de um álbum | **Álbuns** → **Editar** → clique na melhor foto → **Salvar** |
 | Mudar nomes, frase, data de início e foto de capa | **Aparência** |
 | Adicionar um ímã de viagem | **Viagens** → lugar, país, história e foto (opcional) |
 | Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
+| Áudio leve | as 12 músicas foram recomprimidas em 96 kbps (56 MB → 34 MB); o site carrega só a música que está tocando |
 | Músicas da playlist (12) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · In the Name of Love (Martin Garrix & Bebe Rexha) |
 
 | Ver a foto em tela cheia | clique na foto → botão de **expandir** no canto superior (ou tecla **F** / duplo clique na imagem) |
@@ -100,6 +103,22 @@ A capa de cada álbum pode ser **qualquer foto daquele álbum**: em **Álbuns �
 clique na miniatura desejada e salve. Se você excluir a foto usada como capa, o álbum
 volta sozinho para a primeira foto; também é possível enviar uma imagem só para a capa
 ou remover a capa (voltando à primeira foto).
+
+### Busca e linha do tempo
+Na seção **Memórias** há um campo de busca. Ele procura no título, na história, no nome
+do álbum e na data — sem ligar para acentos ou maiúsculas. O resultado aparece na hora,
+com a contagem de memórias encontradas.
+
+A seção **Linha do tempo** mostra as fotos da mais nova para a mais antiga, separadas
+por ano. As fotos sem data ficam no fim, num grupo chamado **Sem data**. Clique numa
+memória para abrir a foto em tela cheia. Para a linha do tempo ficar completa, preencha
+as datas (uma a uma ou em massa, na aba **Fotos**).
+
+### Compartilhar o site
+Ao colar o link do site no WhatsApp, Instagram ou Facebook, aparece um cartão com o
+nome do casal, a frase da capa e uma foto. Essas informações ficam no topo do
+`index.html` (tags `og:`). Se você trocar a foto de capa em **Aparência**, a imagem do
+cartão também muda.
 
 ### Modo cinema
 Na capa do site e no topo de cada álbum existe o botão **Modo cinema**. Ele abre as fotos

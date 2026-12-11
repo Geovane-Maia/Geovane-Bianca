@@ -35,6 +35,13 @@ function plural(n, one, many) {
   return n === 1 ? one : many;
 }
 
+function setMeta(selectors, value) {
+  selectors.forEach((sel) => {
+    const node = $(sel);
+    if (node) node.setAttribute("content", value);
+  });
+}
+
 const REDUCE_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Conta de 0 até o valor, uma vez. */
@@ -62,6 +69,10 @@ function applySettings(s) {
   const [a, b] = splitNames(names);
 
   document.title = `Nosso Álbum · ${names}`;
+  setMeta(["#ogTitle", "#twTitle"], `Nosso Álbum · ${names}`);
+  setMeta(["#ogDesc", "#twDesc"], s.phrase || "Cada foto é um pedaço da nossa história.");
+  // a foto de capa também vira a imagem de compartilhamento (só links da web)
+  if (s.heroUrl && /^https?:/i.test(s.heroUrl)) setMeta(["#ogImage", "#twImage"], s.heroUrl);
   $$("[data-name-a]").forEach((n) => (n.textContent = a || names));
   $$("[data-name-b]").forEach((n) => (n.textContent = b || ""));
   $$("[data-initials]").forEach((n) => (n.textContent = b ? `${initials(a)} & ${initials(b)}` : initials(names)));
@@ -264,6 +275,132 @@ function renderGrid(container, list) {
 
   container.appendChild(frag);
 }
+
+/* ------------------------------------------------------------------ */
+/* Busca                                                              */
+/* ------------------------------------------------------------------ */
+const searchInput = $("#searchInput");
+const searchGrid = $("#searchGrid");
+const searchStatus = $("#searchStatus");
+const searchEmpty = $("#searchEmpty");
+const searchClear = $("#searchClear");
+const recentGrid = $("#recentGrid");
+const recentEmpty = $("#recentEmpty");
+
+/** tira acentos e maiúsculas para comparar palavras */
+function fold(s = "") {
+  return String(s)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function searchIndex(photo) {
+  const album = state.albums.find((a) => a.id === photo.albumId);
+  return fold(
+    [photo.title, photo.caption, album?.name, fmtDate(photo.takenOn), fmtMonth(photo.takenOn), photo.takenOn]
+      .filter(Boolean)
+      .join(" ")
+  );
+}
+
+function runSearch() {
+  const q = fold(searchInput?.value || "");
+  const active = q.length > 0;
+  searchClear.hidden = !active;
+  searchStatus.hidden = !active;
+  searchGrid.hidden = !active;
+  recentGrid.hidden = active;
+
+  if (!active) {
+    searchGrid.innerHTML = "";
+    searchEmpty.hidden = true;
+    recentEmpty.hidden = state.photos.length > 0;
+    return;
+  }
+
+  // todas as palavras precisam aparecer na mesma memória
+  const words = q.split(/\s+/).filter(Boolean);
+  const found = state.photos.filter((p) => {
+    const hay = searchIndex(p);
+    return words.every((w) => hay.includes(w));
+  });
+
+  recentEmpty.hidden = true;
+  searchStatus.textContent = `${found.length} ${plural(found.length, "memória encontrada", "memórias encontradas")}`;
+  searchEmpty.hidden = found.length > 0;
+  renderGrid(searchGrid, found);
+}
+
+searchInput?.addEventListener("input", runSearch);
+$("#searchForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  runSearch();
+});
+searchClear?.addEventListener("click", () => {
+  searchInput.value = "";
+  runSearch();
+  searchInput.focus();
+});
+
+/* ------------------------------------------------------------------ */
+/* Linha do tempo                                                     */
+/* ------------------------------------------------------------------ */
+function renderTimeline() {
+  const box = $("#timeline");
+  if (!box) return;
+
+  // fotos com data primeiro (mais novas no topo); as sem data vão para o fim
+  const dated = state.photos
+    .filter((p) => p.takenOn)
+    .slice()
+    .sort((a, b) => (a.takenOn < b.takenOn ? 1 : a.takenOn > b.takenOn ? -1 : 0));
+  const undated = state.photos.filter((p) => !p.takenOn);
+  const list = dated.concat(undated);
+
+  $("#timelineEmpty").hidden = list.length > 0;
+  box.innerHTML = "";
+  if (!list.length) return;
+
+  const frag = document.createDocumentFragment();
+  let year = "";
+
+  list.forEach((p, i) => {
+    const y = p.takenOn ? p.takenOn.slice(0, 4) : "sem-data";
+    if (y !== year) {
+      year = y;
+      const head = el("li", { class: "timeline__year" });
+      head.innerHTML = `<span>${p.takenOn ? escapeHtml(y) : "Sem data"}</span>`;
+      frag.appendChild(head);
+    }
+
+    const album = state.albums.find((a) => a.id === p.albumId);
+    const item = el("li", { class: "timeline__item" });
+    item.innerHTML = `
+      <button type="button" class="timeline__card" data-tl="${i}">
+        <span class="timeline__thumb"><img src="${p.thumbUrl || p.url}" alt="" loading="lazy" decoding="async" /></span>
+        <span class="timeline__body">
+          <span class="timeline__date">${p.takenOn ? escapeHtml(fmtDate(p.takenOn)) : "Sem data"}</span>
+          <span class="timeline__title">${escapeHtml(p.title || "Memória")}</span>
+          ${album ? `<span class="timeline__album">${escapeHtml(album.name)}</span>` : ""}
+        </span>
+      </button>`;
+    frag.appendChild(item);
+  });
+
+  box.appendChild(frag);
+  box.dataset.count = String(list.length);
+  box._list = list;
+}
+
+$("#timeline")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-tl]");
+  if (!btn) return;
+  const list = $("#timeline")._list || [];
+  const index = Number(btn.dataset.tl);
+  if (list[index]) openLightbox(list, index);
+});
 
 /* ------------------------------------------------------------------ */
 /* Lightbox                                                           */
@@ -516,6 +653,8 @@ function paint() {
   renderAlbums();
   renderGrid($("#recentGrid"), state.photos.slice(0, 12));
   $("#recentEmpty").hidden = state.photos.length > 0;
+  renderTimeline();
+  if (searchInput?.value.trim()) runSearch();
 
   renderFridge();
   $("#cinemaStart").hidden = state.photos.length === 0;

@@ -396,16 +396,70 @@
 .upload-status { font-size: 0.78rem; color: var(--ink-soft); }
 .upload-status strong { color: var(--ink); font-weight: 500; }
 
+/* ---------- data em massa ---------- */
+.bulk {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.bulk__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.bulk__check input { width: 16px; height: 16px; accent-color: var(--gold); cursor: pointer; }
+
+.bulk__right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+
+.bulk .field--inline span { font-size: 0.64rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.bulk .field--inline input { width: auto; }
+.bulk .upload-status { flex-basis: 100%; }
+
 /* ---------- grade admin ---------- */
 .admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
 
 .admin-card {
+  position: relative;
   background: var(--cream);
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.admin-card__pick {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(253, 251, 248, 0.92);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.admin-card__pick input { width: 15px; height: 15px; accent-color: var(--gold); cursor: pointer; }
+
+.admin-card:has(.admin-card__pick input:checked) {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(185, 154, 95, 0.25);
 }
 
 .admin-card__thumb { position: relative; aspect-ratio: 1; background: var(--sand); }

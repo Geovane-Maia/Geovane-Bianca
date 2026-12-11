@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/style.css?v=18" />
-  <link rel="stylesheet" href="assets/css/admin.css?v=7" />
+  <link rel="stylesheet" href="assets/css/admin.css?v=8" />
 </head>
 <body class="admin-body">
   <header class="adm-top">
@@ -99,6 +99,22 @@
             <p class="panel__hint" id="albumPhotoCount"></p>
           </div>
         </header>
+        <div class="bulk" id="bulkBar">
+          <label class="bulk__check">
+            <input type="checkbox" id="bulkAll" />
+            <span>Selecionar todas</span>
+          </label>
+          <div class="bulk__right">
+            <label class="field field--inline">
+              <span>Data</span>
+              <input type="date" id="bulkDate" />
+            </label>
+            <button type="button" class="adm-btn adm-btn--ghost" id="bulkApply" disabled>Aplicar data</button>
+            <button type="button" class="link link--danger" id="bulkClear" disabled>Limpar data</button>
+          </div>
+          <span class="upload-status" id="bulkStatus"></span>
+        </div>
+
         <div class="admin-grid" id="adminPhotoGrid"></div>
         <p class="empty empty--sm" id="adminPhotosEmpty" hidden>Nenhuma foto neste álbum ainda.</p>
       </section>
@@ -338,6 +354,6 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script type="module" src="assets/js/admin.js?v=11"></script>
+  <script type="module" src="assets/js/admin.js?v=12"></script>
 </body>
 </html>
