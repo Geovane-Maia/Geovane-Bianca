@@ -554,6 +554,28 @@
 .tips p { margin: 0; font-size: 0.85rem; color: var(--ink-soft); line-height: 1.65; }
 .tips code { background: var(--sand); padding: 1px 5px; border-radius: 4px; font-size: 0.78rem; }
 
+/* barra de espaço usado (aba Backup) */
+.usage-bar {
+  margin-top: 14px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--sand);
+  overflow: hidden;
+}
+
+.usage-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-soft), var(--gold));
+  transition: width 0.6s var(--ease, ease);
+}
+
+.usage-bar span.is-full { background: linear-gradient(90deg, #c98b3f, #a8432f); }
+
+.tips small { display: block; margin-top: 10px; font-size: 0.76rem; line-height: 1.6; color: var(--muted); }
+
 /* ---------- modal ---------- */
 .modal {
   position: fixed;

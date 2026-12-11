@@ -8,8 +8,8 @@ Site de álbum de fotos e diário de memórias, feito para ser **rápido, bonito
 Funciona no computador e no celular, com área administrativa protegida por senha.
 
 > ⚠️ **Privacidade:** o repositório é público (necessário para o GitHub Pages gratuito),
-> então qualquer pessoa com o link consegue **ver** as fotos. A senha protege apenas a
-> **edição**. Para um álbum privado, veja a seção 8.
+> então o código é visível. As **fotos** ficam privadas depois que você rodar
+> `supabase/album-privado.sql` uma vez — veja a seção 4.3.
 
 ---
 
@@ -87,6 +87,10 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Adicionar um ímã de viagem | **Viagens** → lugar, país, história e foto (opcional) |
 | Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
 | Baixar o álbum inteiro | dentro do álbum → **Baixar álbum (.zip)** |
+| Baixar tudo (backup) | `admin.html` → aba **Backup** → **Baixar backup (.zip)** |
+| Ver o espaço usado | `admin.html` → aba **Backup** (precisa de `supabase/espaco.sql`) |
+| Instalar no celular | rodapé do site → **Instalar no celular** (iPhone: Compartilhar → Adicionar à Tela de Início) |
+| Aumentar a foto | na foto em tela cheia: dois dedos no celular, roda do mouse no computador, ou duplo toque |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
 | Áudio leve | as 12 músicas foram recomprimidas em 96 kbps (56 MB → 34 MB); o site carrega só a música que está tocando |
 | Músicas da playlist (12) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · In the Name of Love (Martin Garrix & Bebe Rexha) |
@@ -178,23 +182,37 @@ Arquivos que fazem isso funcionar: `manifest.webmanifest`, `sw.js` e `assets/img
 
 ---
 
-## 4.3 Fechar o álbum de verdade (opcional)
+## 4.3 Fechar o álbum de verdade (recomendado)
 
-O site **já pede login** para abrir. Para o banco também recusar quem não entrou, rode
-`supabase/album-privado.sql` no **SQL Editor**. O arquivo tem o bloco para voltar atrás,
-caso vocês queiram o site público de novo.
+O site **já pede login** para abrir. Para o banco e os arquivos também recusarem quem não
+entrou, rode `supabase/album-privado.sql` no **SQL Editor**. O arquivo tem o bloco para
+voltar atrás, caso vocês queiram o site público de novo.
 
-> O link direto de uma imagem (endereço com o código da foto) continua abrindo, porque o
-> bucket do Supabase é público. Para fechar isso também seria preciso trocar todo o site
-> para links assinados — não é necessário para o uso de vocês.
+Depois de rodar:
+
+- o site só mostra álbuns, fotos e ímãs para quem entrou;
+- o link direto de uma imagem deixa de abrir;
+- o site pede sozinho um **link temporário** (1 dia) para cada imagem. Não precisa
+  fazer nada: o código novo já faz isso, e a área do casal também.
+
+> O cartão de compartilhamento do WhatsApp usa a foto de capa por um link público.
+> Com o bucket fechado, o cartão pode aparecer sem imagem. O site continua funcionando.
 
 ---
 
 ## 5. Backup das fotos
 
+- **Pelo site:** `admin.html` → aba **Backup** → **Baixar backup (.zip)**. O arquivo traz
+  as fotos em pastas por álbum e o `album.json` com nomes, títulos, histórias, datas e
+  ímãs. É o jeito mais completo.
 - **Supabase:** menu **Storage** → bucket `memorias` → baixar a pasta.
 - **Modo local:** as fotos estão no navegador. Faça o backup enviando tudo para o
   Supabase — o modo local é apenas para testes.
+
+### Espaço usado
+
+A mesma aba mostra quanto do 1 GB gratuito já foi usado. Essa conta precisa de uma
+função no banco: rode `supabase/espaco.sql` no **SQL Editor** uma vez.
 
 ---
 
@@ -229,7 +247,8 @@ Geovane-Bianca/
 ├─ supabase/
 │  ├─ schema.sql           ← banco + storage + segurança
 │  ├─ seguranca-edicao.sql ← restringe a edição ao dono
-│  ├─ album-privado.sql    ← fecha a leitura pública
+│  ├─ album-privado.sql    ← fecha a leitura pública (tabelas e arquivos)
+│  ├─ espaco.sql           ← função que soma o espaço usado
 │  └─ corrigir-acentos.sql ← correção pontual de textos
 ├─ .github/workflows/pages.yml
 └─ LEIA-ME.md

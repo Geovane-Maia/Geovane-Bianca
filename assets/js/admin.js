@@ -1,5 +1,6 @@
-import { Store } from "./store.js?v=6";
-import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=6";
+import { Store } from "./store.js?v=7";
+import { $, $$, el, escapeHtml, fmtDate, uid, slugify } from "./utils.js?v=6";
+import { makeZip, saveBlob } from "./zip.js?v=1";
 import { COUNTRIES, countryByCode, flagEmoji } from "./places.js?v=1";
 import { initMusic } from "./music.js?v=2";
 
@@ -131,6 +132,7 @@ function showTab(name) {
   });
   $$(".panel").forEach((p) => (p.hidden = p.id !== `panel-${name}`));
   if (name === "aparencia") loadSettingsForm();
+  if (name === "backup") loadUsage();
   if (name === "lugares") {
     fillCountrySelect($("#plCountry").value);
     fillPlacePhotoSelect($("#plPhoto").value);
@@ -1110,6 +1112,116 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   $$(".modal:not([hidden])").forEach((m) => closeModal(m.id));
 });
+
+/* ------------------------------------------------------------------ */
+/* Backup e espaço                                                    */
+/* ------------------------------------------------------------------ */
+const PLANO_BYTES = 1024 ** 3; // 1 GB do plano gratuito
+
+function fmtBytes(bytes) {
+  if (!bytes) return "0 MB";
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2).replace(".", ",")} GB`;
+  const mb = bytes / 1024 / 1024;
+  return `${mb < 1 ? mb.toFixed(2).replace(".", ",") : Math.round(mb)} MB`;
+}
+
+async function loadUsage() {
+  const text = $("#usageText");
+  const fill = $("#usageFill");
+  const hint = $("#usageHint");
+  if (!text) return;
+
+  if (Store.mode !== "supabase") {
+    text.textContent = "No modo local as fotos ficam neste navegador, sem limite de espaço na nuvem.";
+    fill.style.width = "0";
+    hint.textContent = "";
+    return;
+  }
+
+  text.textContent = "Calculando…";
+  hint.textContent = "";
+  try {
+    const u = await Store.getUsage();
+    const pct = Math.min(100, (u.bytes / PLANO_BYTES) * 100);
+    text.innerHTML = `<strong>${fmtBytes(u.bytes)}</strong> de 1 GB usados, em ${u.objects} ${
+      u.objects === 1 ? "arquivo" : "arquivos"
+    }.`;
+    fill.style.width = `${u.bytes ? Math.max(pct, 1.5) : 0}%`;
+    fill.classList.toggle("is-full", pct > 85);
+    hint.textContent = `${Math.max(0, 100 - pct).toFixed(0)}% livre. Fotos e miniaturas contam, as duas.
+      Quando passar de 90%, apague fotos que não precisa ou diminua o tamanho no envio.`;
+  } catch (e) {
+    text.textContent = "Ainda não dá para medir o espaço usado.";
+    hint.textContent = "Rode o arquivo supabase/espaco.sql no Supabase uma vez para ativar essa conta.";
+    fill.style.width = "0";
+    console.warn("Espaço indisponível:", e?.message || e);
+  }
+}
+
+async function downloadBackup() {
+  const btn = $("#backupBtn");
+  const status = $("#backupStatus");
+  if (btn.disabled) return;
+
+  let photos = state.photos;
+  if (!photos.length) {
+    try {
+      photos = await Store.listPhotos();
+    } catch (e) {
+      photos = [];
+    }
+  }
+  if (!photos.length) return toast("Ainda não há fotos para baixar.");
+
+  btn.disabled = true;
+  const albumName = new Map(state.albums.map((a) => [a.id, a.name]));
+  const entries = [];
+  let failures = 0;
+
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    status.textContent = `Baixando ${i + 1} de ${photos.length}…`;
+    try {
+      const res = await fetch(p.url);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = new Uint8Array(await res.arrayBuffer());
+      const folder = slugify(albumName.get(p.albumId) || "sem-album");
+      const file = `${slugify(p.title || "foto")}-${String(i + 1).padStart(3, "0")}.jpg`;
+      entries.push({ name: `fotos/${folder}/${file}`, data });
+    } catch (e) {
+      failures++;
+      console.warn("Falhou ao baixar:", p.url, e);
+    }
+  }
+
+  const manifest = {
+    geradoEm: new Date().toISOString(),
+    site: state.settings,
+    albuns: state.albums.map((a) => ({ id: a.id, nome: a.name, descricao: a.description, ordem: a.sortOrder })),
+    fotos: photos.map((p) => ({
+      id: p.id,
+      album: albumName.get(p.albumId) || "",
+      titulo: p.title,
+      historia: p.caption,
+      data: p.takenOn,
+      arquivo: `${slugify(p.title || "foto")}-${String(photos.indexOf(p) + 1).padStart(3, "0")}.jpg`,
+    })),
+    imas: (state.settings.places || []).map((p) => ({ lugar: p.name, pais: p.country, historia: p.note })),
+  };
+  entries.push({ name: "album.json", data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
+
+  const zip = makeZip(entries);
+  const day = new Date().toISOString().slice(0, 10);
+  saveBlob(zip, `backup-album-${day}.zip`);
+
+  const ok = entries.length - 1;
+  status.textContent = failures
+    ? `Pronto: ${ok} ${plural(ok, "foto", "fotos")} e o album.json. ${failures} não puderam ser baixadas.`
+    : `Pronto: ${ok} ${plural(ok, "foto", "fotos")} e o album.json. 🤍`;
+  btn.disabled = false;
+}
+
+$("#backupBtn")?.addEventListener("click", downloadBackup);
 
 /* ------------------------------------------------------------------ */
 /* Boot                                                               */

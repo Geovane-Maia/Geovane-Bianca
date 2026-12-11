@@ -3,7 +3,7 @@
    - guarda a "casca" do site (HTML, CSS, JS, ícones)
    - guarda as fotos já vistas e as músicas já tocadas
    ============================================================ */
-const VERSION = "album-v5";
+const VERSION = "album-v6";
 const SHELL_CACHE = `${VERSION}-shell`;
 const MEDIA_CACHE = `${VERSION}-media`;
 const MAX_MEDIA = 160;
@@ -97,12 +97,14 @@ self.addEventListener("fetch", (event) => {
     (url.hostname.endsWith(".supabase.co") && url.pathname.startsWith("/storage/v1/object/"));
 
   if (isMedia) {
+    // guarda pelo caminho do arquivo: o link assinado muda, a foto é a mesma
+    const mediaKey = new Request(`${url.origin}${url.pathname}`);
     event.respondWith(
-      caches.match(req).then(
+      caches.match(mediaKey).then(
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) putMedia(req, res.clone()).catch(() => {});
+            if (res.ok) putMedia(mediaKey, res.clone()).catch(() => {});
             return res;
           })
       )

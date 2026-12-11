@@ -14,6 +14,21 @@ const DEFAULT_SETTINGS = {
   heroPath: "",
 };
 
+/* ------------------------------------------------------------------ */
+/* Links assinados (bucket privado)                                   */
+/* ------------------------------------------------------------------ */
+// Cada arquivo tem um caminho no bucket. O site troca o caminho por um
+// link temporário. Assim as fotos só abrem para quem entrou.
+const SIGN_TTL = 60 * 60 * 24; // 1 dia, em segundos
+const signCache = new Map(); // caminho -> { url, exp }
+
+/** Tira o caminho de dentro de um link do bucket (público ou assinado). */
+function pathFromUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const m = url.match(/\/storage\/v1\/object\/(?:public|sign)\/[^/]+\/([^?]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
 const SEED_ALBUMS = [
   { name: "Viagens", description: "Lugares que conhecemos juntos" },
   { name: "Momentos Especiais", description: "Pequenos instantes que valem ouro" },
@@ -384,15 +399,76 @@ function makeSupabaseBackend(client) {
     // sem sessão de login, a RLS bloqueia inserções (e não queremos erro no site público).
     async init() {},
 
+    /** Troca caminhos do bucket por links assinados (com cópia guardada). */
+    async signPaths(paths) {
+      const out = new Map();
+      const now = Date.now();
+      const need = [];
+      for (const p of paths) {
+        if (!p) continue;
+        const hit = signCache.get(p);
+        if (hit && hit.exp - now > 5 * 60 * 1000) out.set(p, hit.url);
+        else if (!need.includes(p)) need.push(p);
+      }
+
+      for (let i = 0; i < need.length; i += 100) {
+        const chunk = need.slice(i, i + 100);
+        try {
+          const { data, error } = await client.storage.from(BUCKET).createSignedUrls(chunk, SIGN_TTL);
+          if (error) throw error;
+          for (const item of data || []) {
+            if (!item?.signedUrl) continue;
+            const path = item.path || "";
+            if (!path) continue;
+            signCache.set(path, { url: item.signedUrl, exp: now + SIGN_TTL * 1000 });
+            out.set(path, item.signedUrl);
+          }
+        } catch (e) {
+          // sem sessão ou bucket público antigo: segue com o link guardado
+          console.warn("Link assinado indisponível:", e?.message || e);
+        }
+      }
+      return out;
+    },
+
+    /** Aponta foto e miniatura para links assinados. */
+    async signPhotos(photos) {
+      const jobs = [];
+      for (const p of photos) {
+        const full = p.storagePath || pathFromUrl(p.url);
+        const thumb = p.thumbPath || pathFromUrl(p.thumbUrl);
+        if (full) jobs.push([p, "url", full]);
+        if (thumb) jobs.push([p, "thumbUrl", thumb]);
+      }
+      if (!jobs.length) return photos;
+      const map = await this.signPaths(jobs.map((j) => j[2]));
+      for (const [p, key, path] of jobs) {
+        const link = map.get(path);
+        if (link) p[key] = link;
+      }
+      return photos;
+    },
+
     async getSettings() {
       const { data, error } = await client.from("settings").select("value").eq("id", "site").maybeSingle();
       if (error) throw error;
-      return { ...DEFAULT_SETTINGS, ...(data?.value || {}) };
+      const out = { ...DEFAULT_SETTINGS, ...(data?.value || {}) };
+      const heroPath = out.heroPath || pathFromUrl(out.heroUrl);
+      if (heroPath) {
+        const map = await this.signPaths([heroPath]);
+        const link = map.get(heroPath);
+        if (link) out.heroUrl = link;
+      }
+      return out;
     },
 
     async saveSettings(patch) {
       const current = await this.getSettings();
       const next = { ...current, ...patch };
+      // o banco guarda só o link público; o assinado muda a cada dia
+      if (next.heroPath && /\/object\/sign\//.test(next.heroUrl || "")) {
+        next.heroUrl = client.storage.from(BUCKET).getPublicUrl(next.heroPath).data.publicUrl;
+      }
       const { error } = await client.from("settings").upsert({ id: "site", value: next });
       if (error) throw error;
       return next;
@@ -427,11 +503,22 @@ function makeSupabaseBackend(client) {
         .order("sort_order", { ascending: true })
         .order("name", { ascending: true });
       if (error) throw error;
-      return (data || []).map((a) => ({
+      const albums = (data || []).map((a) => ({
         id: a.id, name: a.name, description: a.description || "",
         coverUrl: a.cover_url || "", coverPath: a.cover_path || "",
         sortOrder: a.sort_order || 0, createdAt: a.created_at || "",
       }));
+      // capas guardadas como arquivo viram links assinados
+      const paths = albums.map((a) => a.coverPath || pathFromUrl(a.coverUrl)).filter(Boolean);
+      if (paths.length) {
+        const map = await this.signPaths(paths);
+        for (const a of albums) {
+          const path = a.coverPath || pathFromUrl(a.coverUrl);
+          const link = path && map.get(path);
+          if (link) a.coverUrl = link;
+        }
+      }
+      return albums;
     },
 
     async createAlbum({ name, description = "", coverFile = null }) {
@@ -480,8 +567,9 @@ function makeSupabaseBackend(client) {
         throw error;
       }
 
+      // só apaga arquivos enviados só para capa; foto do álbum não se apaga
       const oldPath = old?.cover_path || "";
-      if (oldPath && oldPath !== newCoverPath) {
+      if (oldPath.startsWith("capas/") && oldPath !== newCoverPath) {
         await client.storage.from(BUCKET).remove([oldPath]).catch(() => {});
       }
     },
@@ -490,15 +578,21 @@ function makeSupabaseBackend(client) {
     async setAlbumCover(albumId, photo) {
       const { data: old } = await client.from("albums").select("cover_path").eq("id", albumId).maybeSingle();
 
+      // guarda o caminho (funciona com bucket privado); o link é assinado na leitura
       const upd = photo
-        ? { cover_url: photo.thumbUrl || photo.url, cover_path: "" }
+        ? {
+            cover_path: photo.thumbPath || photo.storagePath || pathFromUrl(photo.thumbUrl) || pathFromUrl(photo.url),
+            cover_url: photo.thumbPath || photo.storagePath ? "" : photo.thumbUrl || photo.url,
+          }
         : { cover_url: "", cover_path: "" };
 
       const { error } = await client.from("albums").update(upd).eq("id", albumId);
       if (error) throw error;
 
       // se a capa antiga era um arquivo enviado só para capa, remove do storage
-      if (old?.cover_path) await client.storage.from(BUCKET).remove([old.cover_path]).catch(() => {});
+      if (old?.cover_path?.startsWith("capas/")) {
+        await client.storage.from(BUCKET).remove([old.cover_path]).catch(() => {});
+      }
     },
 
     async deleteAlbum(id) {
@@ -525,7 +619,7 @@ function makeSupabaseBackend(client) {
       q = q.order("taken_on", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
       const { data, error } = await q;
       if (error) throw error;
-      return (data || []).map(rowToPhoto);
+      return this.signPhotos((data || []).map(rowToPhoto));
     },
 
     async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
@@ -592,6 +686,13 @@ function makeSupabaseBackend(client) {
             .update({ cover_url: "", cover_path: "" })
             .in("cover_url", urls);
         }
+        const paths = [row.thumb_path, row.storage_path].filter(Boolean);
+        if (paths.length) {
+          await client
+            .from("albums")
+            .update({ cover_url: "", cover_path: "" })
+            .in("cover_path", paths);
+        }
       }
 
       // apaga a linha primeiro (se falhar, a foto continua visível e íntegra)
@@ -627,6 +728,15 @@ function makeSupabaseBackend(client) {
     async deleteComment(id) {
       const { error } = await client.from("comments").delete().eq("id", id);
       if (error) throw error;
+    },
+
+    /** Quanto do espaço do plano já foi usado (precisa de supabase/espaco.sql). */
+    async getUsage() {
+      const { data, error } = await client.rpc("album_espaco");
+      if (error) throw error;
+      const bytes = Number(data?.bytes || 0);
+      const objects = Number(data?.objetos || 0);
+      return { bytes, objects };
     },
 
     async signIn(email, password) {
@@ -697,6 +807,7 @@ export const Store = {
   createPhoto(p) { return this.backend.createPhoto(p); },
   updatePhoto(id, p) { return this.backend.updatePhoto(id, p); },
   deletePhoto(id) { return this.backend.deletePhoto(id); },
+  getUsage() { return this.backend.getUsage ? this.backend.getUsage() : Promise.resolve(null); },
   listComments(id) { return this.backend.listComments(id); },
   addComment(id, body, author) { return this.backend.addComment(id, body, author); },
   deleteComment(id) { return this.backend.deleteComment(id); },

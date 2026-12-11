@@ -1,4 +1,4 @@
-import { Store } from "./store.js?v=6";
+import { Store } from "./store.js?v=7";
 import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=6";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
@@ -383,6 +383,7 @@ function updateLightbox() {
   // letra capitular só em histórias longas, para não ficar estranho em legendas curtas
   $("#lbStory").classList.toggle("has-dropcap", story.trim().length > 90);
   $("#lbCount").textContent = `${state.index + 1} / ${state.gallery.length}`;
+  zoomReset();
 
   const many = state.gallery.length > 1;
   $("#lbPrev").style.visibility = many ? "visible" : "hidden";
@@ -1187,6 +1188,176 @@ $("#cinemaPlay")?.addEventListener("click", cinemaTogglePlay);
 $("#cinemaPrev")?.addEventListener("click", () => cinemaStep(-1));
 $("#cinemaNext")?.addEventListener("click", () => cinemaStep(1));
 $("#cinemaMusic")?.addEventListener("click", () => music?.toggle());
+
+/* ------------------------------------------------------------------ */
+/* Zoom na foto ampliada (dois dedos, roda do mouse, duplo toque)      */
+/* ------------------------------------------------------------------ */
+const zoom = { scale: 1, x: 0, y: 0, pinchDist: 0, pinchScale: 1, drag: null };
+
+function zoomLimit() {
+  const img = $("#lbImg");
+  if (!img) return { x: 0, y: 0 };
+  const box = img.getBoundingClientRect();
+  return {
+    x: Math.max(0, (box.width * (zoom.scale - 1)) / 2),
+    y: Math.max(0, (box.height * (zoom.scale - 1)) / 2),
+  };
+}
+
+function zoomPaint() {
+  const img = $("#lbImg");
+  if (!img) return;
+  if (zoom.scale <= 1.01) {
+    zoom.scale = 1;
+    zoom.x = 0;
+    zoom.y = 0;
+    img.style.transform = "";
+    img.style.cursor = "";
+    img.style.animation = "";
+    lb.classList.remove("is-zoomed");
+    return;
+  }
+  const lim = zoomLimit();
+  zoom.x = Math.max(-lim.x, Math.min(lim.x, zoom.x));
+  zoom.y = Math.max(-lim.y, Math.min(lim.y, zoom.y));
+  img.style.animation = "none";
+  img.style.transform = `translate(${zoom.x.toFixed(1)}px, ${zoom.y.toFixed(1)}px) scale(${zoom.scale.toFixed(3)})`;
+  img.style.cursor = "grab";
+  lb.classList.add("is-zoomed");
+}
+
+function zoomBy(factor) {
+  zoom.scale = Math.max(1, Math.min(4, zoom.scale * factor));
+  zoomPaint();
+}
+
+function zoomReset() {
+  zoom.scale = 1;
+  zoom.x = 0;
+  zoom.y = 0;
+  zoom.drag = null;
+  zoom.pinchDist = 0;
+  const img = $("#lbImg");
+  if (img) {
+    img.style.transform = "";
+    img.style.cursor = "";
+    img.style.animation = "";
+  }
+  lb.classList.remove("is-zoomed");
+}
+
+const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+lb.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length === 2) {
+      zoom.pinchDist = touchDist(e.touches);
+      zoom.pinchScale = zoom.scale;
+      zoom.drag = null;
+    } else if (e.touches.length === 1 && zoom.scale > 1) {
+      const t = e.touches[0];
+      zoom.drag = { x: t.clientX, y: t.clientY, ox: zoom.x, oy: zoom.y };
+    }
+  },
+  { passive: true }
+);
+
+lb.addEventListener(
+  "touchmove",
+  (e) => {
+    if (e.touches.length === 2 && zoom.pinchDist) {
+      e.preventDefault();
+      const factor = touchDist(e.touches) / zoom.pinchDist;
+      zoom.scale = Math.max(1, Math.min(4, zoom.pinchScale * factor));
+      zoomPaint();
+      return;
+    }
+    if (zoom.drag && e.touches.length === 1) {
+      e.preventDefault();
+      const t = e.touches[0];
+      zoom.x = zoom.drag.ox + (t.clientX - zoom.drag.x);
+      zoom.y = zoom.drag.oy + (t.clientY - zoom.drag.y);
+      zoomPaint();
+    }
+  },
+  { passive: false }
+);
+
+lb.addEventListener("touchend", () => {
+  if (zoom.scale <= 1.02) zoomReset();
+  zoom.drag = null;
+  zoom.pinchDist = 0;
+  if (zoom.scale > 1) zoomPaint();
+});
+
+lb.addEventListener(
+  "wheel",
+  (e) => {
+    if (!e.ctrlKey && Math.abs(e.deltaY) < 4) return;
+    e.preventDefault();
+    zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+  },
+  { passive: false }
+);
+
+$("#lbImg")?.addEventListener("dblclick", (e) => {
+  e.preventDefault();
+  if (zoom.scale > 1) zoomReset();
+  else {
+    zoom.scale = 2.4;
+    zoomPaint();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Instalar no celular (tela inicial)                                  */
+/* ------------------------------------------------------------------ */
+const installBtn = $("#installBtn");
+const installTip = $("#installTip");
+let installEvent = null;
+
+const isStandalone = () =>
+  window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvent = e;
+  if (installBtn && !isStandalone()) installBtn.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  installEvent = null;
+  if (installBtn) installBtn.hidden = true;
+  if (installTip) installTip.hidden = true;
+  toast("Pronto! O álbum está na tela inicial. 🤍");
+});
+
+installBtn?.addEventListener("click", async () => {
+  if (installEvent) {
+    installBtn.disabled = true;
+    installEvent.prompt();
+    const { outcome } = await installEvent.userChoice.catch(() => ({ outcome: "dismissed" }));
+    installEvent = null;
+    installBtn.disabled = false;
+    if (outcome === "accepted") installBtn.hidden = true;
+    return;
+  }
+  // iPhone e navegadores sem o convite automático: passo a passo
+  if (installTip) {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    installTip.innerHTML = ios
+      ? "No iPhone: toque em <strong>Compartilhar</strong> (o quadrado com a flecha) e depois em <strong>Adicionar à Tela de Início</strong>."
+      : "No Android: toque no menu <strong>⋮</strong> do navegador e escolha <strong>Instalar app</strong> (ou <strong>Adicionar à tela inicial</strong>).";
+    installTip.hidden = !installTip.hidden;
+  }
+});
+
+if (isStandalone()) {
+  if (installBtn) installBtn.hidden = true;
+} else if (/iphone|ipad|ipod/i.test(navigator.userAgent) && installBtn) {
+  installBtn.hidden = false;
+}
 
 document.addEventListener("keydown", (e) => {
   if (cinemaEl.hidden) return;

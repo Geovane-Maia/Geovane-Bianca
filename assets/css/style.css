@@ -517,6 +517,29 @@ h1, h2, h3 {
 
 .footer__admin:hover { border-color: currentColor; }
 
+.footer__install {
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.footer__install:hover { background: rgba(255, 255, 255, 0.16); border-color: var(--gold-soft); }
+
+.footer__install-tip {
+  max-width: 42ch;
+  margin: 12px auto 0;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
 /* ---------------- Lightbox ---------------- */
 .lightbox {
   position: fixed;
@@ -549,7 +572,15 @@ h1, h2, h3 {
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
   object-fit: contain;
   animation: pop 0.35s var(--ease) both, lbZoom 11s 0.35s ease-out forwards;
+  /* zoom com dois dedos / roda do mouse */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
 }
+
+.lightbox.is-zoomed { cursor: grab; }
+.lightbox.is-zoomed .lightbox__figure img { box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6); }
 
 @keyframes lbZoom {
   from { transform: scale(1); }

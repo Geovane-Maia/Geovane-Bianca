@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/style.css?v=28" />
-  <link rel="stylesheet" href="assets/css/admin.css?v=8" />
+  <link rel="stylesheet" href="assets/css/style.css?v=30" />
+  <link rel="stylesheet" href="assets/css/admin.css?v=9" />
 </head>
 <body class="admin-body">
   <header class="adm-top">
@@ -61,6 +61,7 @@
         <button type="button" class="tab" id="tab-albuns" data-tab="albuns" role="tab" aria-selected="false" aria-controls="panel-albuns">Álbuns</button>
         <button type="button" class="tab" id="tab-aparencia" data-tab="aparencia" role="tab" aria-selected="false" aria-controls="panel-aparencia">Aparência</button>
         <button type="button" class="tab" id="tab-lugares" data-tab="lugares" role="tab" aria-selected="false" aria-controls="panel-lugares">Viagens</button>
+        <button type="button" class="tab" id="tab-backup" data-tab="backup" role="tab" aria-selected="false" aria-controls="panel-backup">Backup</button>
       </nav>
 
       <!-- FOTOS -->
@@ -265,6 +266,36 @@
         <div class="place-rows" id="placeListAdmin"></div>
         <p class="empty empty--sm" id="placesEmpty" hidden>Nenhum ímã ainda. Adicione o primeiro lugar que vocês conheceram juntos. 🤍</p>
       </section>
+
+      <!-- BACKUP -->
+      <section class="panel" id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
+        <header class="panel__head">
+          <div>
+            <h2>Backup e espaço</h2>
+            <p class="panel__hint">Um arquivo de segurança com tudo o que vocês escreveram.</p>
+          </div>
+        </header>
+
+        <div class="tips">
+          <h3>Baixar tudo (.zip)</h3>
+          <p>
+            O arquivo traz as fotos em pastas por álbum e um <code>album.json</code> com nomes,
+            títulos, histórias, datas e ímãs. Assim nada se perde se algo acontecer com a conta.
+            O download demora: cada foto é baixada uma vez.
+          </p>
+          <div class="form__actions">
+            <span class="upload-status" id="backupStatus"></span>
+            <button type="button" class="adm-btn" id="backupBtn">Baixar backup (.zip)</button>
+          </div>
+        </div>
+
+        <div class="tips">
+          <h3>Espaço usado</h3>
+          <p id="usageText">Calculando…</p>
+          <div class="usage-bar" aria-hidden="true"><span id="usageFill"></span></div>
+          <small id="usageHint"></small>
+        </div>
+      </section>
     </section>
   </main>
 
@@ -387,6 +418,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/admin.js?v=14"></script>
+  <script type="module" src="assets/js/admin.js?v=15"></script>
 </body>
 </html>
