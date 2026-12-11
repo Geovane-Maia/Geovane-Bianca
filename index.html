@@ -21,14 +21,49 @@
   <meta name="twitter:description" id="twDesc" content="Cada foto é um pedaço da nossa história." />
   <meta name="twitter:image" id="twImage" content="https://rrsllofnjiaozpuifsuz.supabase.co/storage/v1/object/public/memorias/db5bf280-93d2-4438-ac9f-1b36e9846251/f83c279ff1ed4876b2c1a43b76891ad2_t.jpg" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤍</text></svg>" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Nosso Álbum" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=24" />
+  <link rel="stylesheet" href="assets/css/style.css?v=26" />
 </head>
-<body>
+<body class="gate-locked">
+
+  <!-- ░░ ENTRADA (álbum privado) ░░ -->
+  <section class="gate" id="gate" aria-label="Entrar no álbum">
+    <div class="gate__card">
+      <p class="eyebrow">Nosso álbum</p>
+      <h1>Só nós dois</h1>
+      <p class="gate__hint" id="gateHint">Entre para ver as memórias do casal.</p>
+
+      <form class="gate__form" id="gateForm" novalidate>
+        <label class="field" id="gateEmailField">
+          <span>E-mail</span>
+          <input type="email" id="gateEmail" autocomplete="username" placeholder="voce@email.com" />
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input type="password" id="gatePassword" autocomplete="current-password" placeholder="••••••••" required />
+        </label>
+        <p class="form__error" id="gateError" hidden></p>
+        <button class="btn gate__btn" type="submit" id="gateBtn">Entrar</button>
+      </form>
+
+      <p class="gate__note" id="gateNote" hidden>
+        Modo local: use a senha do casal. As fotos ficam neste navegador.
+      </p>
+      <p class="gate__offline" id="gateOffline" hidden>
+        Sem internet agora. Se você já entrou neste aparelho antes, pode abrir as fotos guardadas.
+      </p>
+    </div>
+  </section>
+
   <div class="scroll-progress" aria-hidden="true"><span id="scrollBar"></span></div>
 
   <!-- ░░ NAV ░░ -->
@@ -164,7 +199,31 @@
         <p class="section__sub">As memórias em ordem, ano por ano.</p>
       </header>
       <ol class="timeline" id="timeline"></ol>
+      <button type="button" class="btn btn--ghost timeline__more" id="timelineMore" hidden>
+        Mostrar mais memórias
+      </button>
       <p class="empty" id="timelineEmpty" hidden>As memórias aparecerão aqui. 🤍</p>
+    </section>
+
+    <section class="section section--retro" id="retro">
+      <header class="section__head reveal">
+        <p class="eyebrow">Retrospectiva</p>
+        <h2 id="retroTitle">Nosso ano</h2>
+        <p class="section__sub">As fotos que marcaram o ano e os números da nossa história.</p>
+      </header>
+
+      <div class="retro__controls">
+        <label class="retro__year">
+          <span>Ano</span>
+          <select id="retroYear"></select>
+        </label>
+      </div>
+
+      <div class="retro__stats" id="retroStats"></div>
+      <div class="masonry" id="retroGrid"></div>
+      <p class="empty" id="retroEmpty" hidden>
+        Ainda não há fotos com data neste ano. Preencha as datas na área do casal. 🤍
+      </p>
     </section>
   </main>
 
@@ -182,6 +241,10 @@
         <button type="button" class="btn btn--ghost album-view__cinema" id="albumCinema" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M8 5v14M16 5v14"/></svg>
           Modo cinema
+        </button>
+        <button type="button" class="btn btn--ghost album-view__zip" id="albumZip" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M5 18h14"/></svg>
+          <span>Baixar álbum (.zip)</span>
         </button>
       </div>
     </div>
@@ -246,6 +309,16 @@
           <h3 id="lbTitle"></h3>
           <p class="lightbox__date" id="lbDate"></p>
           <p class="lightbox__story" id="lbStory"></p>
+
+          <div class="comments" id="lbComments" hidden>
+            <p class="comments__title">Comentários <span id="lbCommentCount"></span></p>
+            <ul class="comments__list" id="lbCommentList"></ul>
+            <form class="comments__form" id="lbCommentForm" hidden>
+              <input type="text" id="lbCommentInput" maxlength="280" placeholder="Escreva algo sobre esta foto…" aria-label="Comentário" autocomplete="off" />
+              <button type="submit" class="comments__send">Enviar</button>
+            </form>
+            <p class="comments__hint" id="lbCommentHint" hidden>Entre na área do casal para comentar.</p>
+          </div>
         </div>
         <span class="lightbox__count" id="lbCount"></span>
       </figcaption>
@@ -290,6 +363,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=25"></script>
+  <script type="module" src="assets/js/app.js?v=27"></script>
 </body>
 </html>

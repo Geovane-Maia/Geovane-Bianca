@@ -28,13 +28,14 @@ let dbPromise = null;
 function idb() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open("memoriasDB", 2);
+    const req = indexedDB.open("memoriasDB", 3);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains("albums")) db.createObjectStore("albums", { keyPath: "id" });
       if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
       if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
       if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("comments")) db.createObjectStore("comments", { keyPath: "id" });
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -287,6 +288,30 @@ const LocalBackend = {
     Object.assign(rec, patch);
     await idbPut("photos", rec);
     return localPhotoOut(rec);
+  },
+
+  async listComments(photoId) {
+    const all = await idbAll("comments");
+    return all
+      .filter((c) => c.photoId === photoId)
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .map((c) => ({ id: c.id, photoId: c.photoId, author: c.author || "", body: c.body, createdAt: c.createdAt }));
+  },
+
+  async addComment(photoId, body, author = "") {
+    const rec = {
+      id: uid(),
+      photoId,
+      author: author || "",
+      body: String(body || "").trim(),
+      createdAt: new Date().toISOString(),
+    };
+    await idbPut("comments", rec);
+    return rec;
+  },
+
+  async deleteComment(id) {
+    await idbDel("comments", id);
   },
 
   async deletePhoto(id) {
@@ -577,6 +602,33 @@ function makeSupabaseBackend(client) {
       if (paths.length) await client.storage.from(BUCKET).remove(paths).catch(() => {});
     },
 
+    async listComments(photoId) {
+      const { data, error } = await client
+        .from("comments")
+        .select("id,photo_id,author,body,created_at")
+        .eq("photo_id", photoId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data || []).map((c) => ({
+        id: c.id, photoId: c.photo_id, author: c.author || "", body: c.body, createdAt: c.created_at,
+      }));
+    },
+
+    async addComment(photoId, body, author = "") {
+      const { data, error } = await client
+        .from("comments")
+        .insert({ photo_id: photoId, body: String(body || "").trim(), author: author || "" })
+        .select("id,photo_id,author,body,created_at")
+        .single();
+      if (error) throw error;
+      return { id: data.id, photoId: data.photo_id, author: data.author || "", body: data.body, createdAt: data.created_at };
+    },
+
+    async deleteComment(id) {
+      const { error } = await client.from("comments").delete().eq("id", id);
+      if (error) throw error;
+    },
+
     async signIn(email, password) {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
       if (error) {
@@ -645,6 +697,17 @@ export const Store = {
   createPhoto(p) { return this.backend.createPhoto(p); },
   updatePhoto(id, p) { return this.backend.updatePhoto(id, p); },
   deletePhoto(id) { return this.backend.deletePhoto(id); },
+  listComments(id) { return this.backend.listComments(id); },
+  addComment(id, body, author) { return this.backend.addComment(id, body, author); },
+  deleteComment(id) { return this.backend.deleteComment(id); },
+  /** Sessão já guardada neste navegador (funciona mesmo sem internet). */
+  async hasSession() {
+    if (this.mode === "supabase") {
+      const { data } = await this.backend.client.auth.getSession();
+      return !!data?.session?.user;
+    }
+    return !!sessionStorage.getItem("memorias-local-auth");
+  },
   signIn(e, p) { return this.backend.signIn(e, p); },
   signOut() { return this.backend.signOut(); },
   getUser() { return this.backend.getUser(); },

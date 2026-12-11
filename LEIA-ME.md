@@ -86,6 +86,9 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Mudar nomes, frase, data de início e foto de capa | **Aparência** |
 | Adicionar um ímã de viagem | **Viagens** → lugar, país, história e foto (opcional) |
 | Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
+| Baixar o álbum inteiro | dentro do álbum → **Baixar álbum (.zip)** |
+| Comentar uma foto | clique na foto → campo **Comentários** embaixo da história |
+| Ver a retrospectiva do ano | seção **Retrospectiva** (escolha o ano na lista) |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
 | Áudio leve | as 12 músicas foram recomprimidas em 96 kbps (56 MB → 34 MB); o site carrega só a música que está tocando |
 | Músicas da playlist (12) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · In the Name of Love (Martin Garrix & Bebe Rexha) |
@@ -167,6 +170,40 @@ git push
 
 ---
 
+## 4.1 Instalar o álbum no celular (app)
+
+O site funciona como um app: ícone na tela inicial e abertura mesmo sem internet
+(as fotos que você já abriu ficam guardadas).
+
+**No Android (Chrome):** abra o site → menu **⋮** → **Instalar app** (ou **Adicionar à tela inicial**).
+
+**No iPhone (Safari):** abra o site → botão **Compartilhar** → **Adicionar à Tela de Início**.
+
+Depois é só abrir pelo ícone do coração. O app abre em tela cheia, sem a barra do navegador.
+
+Arquivos que fazem isso funcionar: `manifest.webmanifest`, `sw.js` e `assets/img/icon-*.png`.
+
+---
+
+## 4.2 Comentários nas fotos (ativar uma vez)
+
+Rode `supabase/comentarios.sql` no **SQL Editor** do Supabase. Depois disso, cada foto
+tem um campo de comentário na tela cheia. Só quem está logado lê e escreve.
+
+---
+
+## 4.3 Fechar o álbum de verdade (opcional)
+
+O site **já pede login** para abrir. Para o banco também recusar quem não entrou, rode
+`supabase/album-privado.sql` no **SQL Editor**. O arquivo tem o bloco para voltar atrás,
+caso vocês queiram o site público de novo.
+
+> O link direto de uma imagem (endereço com o código da foto) continua abrindo, porque o
+> bucket do Supabase é público. Para fechar isso também seria preciso trocar todo o site
+> para links assinados — não é necessário para o uso de vocês.
+
+---
+
 ## 5. Backup das fotos
 
 - **Supabase:** menu **Storage** → bucket `memorias` → baixar a pasta.
@@ -196,11 +233,18 @@ Geovane-Bianca/
 │     ├─ utils.js          ← utilidades (datas, imagens, etc.)
 │     ├─ places.js         ← países dos ímãs (nome, bandeira, continente)
 │     ├─ world.js          ← contorno dos continentes do mapa (gerado)
-│     ├─ app.js            ← site público (galeria, cinema, geladeira)
-│     └─ admin.js          ← painel administrativo
+│     ├─ app.js            ← site (galeria, cinema, geladeira, busca, retrospectiva)
+│     ├─ admin.js          ← painel administrativo
+│     ├─ music.js          ← player de música (site e painel)
+│     └─ zip.js            ← gera o .zip do álbum no navegador
+├─ sw.js                  ← service worker (abrir sem internet)
+├─ manifest.webmanifest   ← nome, ícones e cor do app
+├─ gerar-icones.py        ← gera os ícones do app
 ├─ supabase/
 │  ├─ schema.sql           ← banco + storage + segurança
 │  ├─ seguranca-edicao.sql ← restringe a edição ao dono
+│  ├─ comentarios.sql      ← tabela de comentários das fotos
+│  ├─ album-privado.sql    ← fecha a leitura pública
 │  └─ corrigir-acentos.sql ← correção pontual de textos
 ├─ .github/workflows/pages.yml
 └─ LEIA-ME.md
@@ -212,7 +256,7 @@ Geovane-Bianca/
 
 | Ação | Quem pode |
 |---|---|
-| Ver o site, álbuns e fotos | **qualquer pessoa** com o link |
+| Ver o site, álbuns e fotos | **só quem entrou** com o e-mail e a senha do casal |
 | Entrar no painel | só quem tem **e-mail + senha** do Supabase |
 | Criar/editar/excluir fotos e álbuns | só o **dono** (uid fixado nas políticas) |
 

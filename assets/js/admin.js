@@ -1,6 +1,10 @@
-import { Store } from "./store.js?v=5";
-import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=5";
+import { Store } from "./store.js?v=6";
+import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=6";
 import { COUNTRIES, countryByCode, flagEmoji } from "./places.js?v=1";
+import { initMusic } from "./music.js?v=1";
+
+// o player de música também funciona na área do casal (sem tocar sozinho)
+initMusic({ autoplay: false });
 
 const state = {
   albums: [],
@@ -1150,3 +1154,10 @@ window.addEventListener("beforeunload", (e) => {
     });
   }
 })();
+
+// deixa o painel abrir mesmo sem internet depois da primeira visita
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}

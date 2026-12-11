@@ -1,7 +1,9 @@
-import { Store } from "./store.js?v=5";
-import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials } from "./utils.js?v=6";
+import { Store } from "./store.js?v=6";
+import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=6";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
+import { initMusic } from "./music.js?v=1";
+import { makeZip, saveBlob } from "./zip.js?v=1";
 
 const state = {
   settings: {},
@@ -13,6 +15,8 @@ const state = {
 };
 
 let currentAlbumId = "";
+let loggedIn = false;
+let music = null;
 
 const nav = $("#nav");
 const hero = $("#hero");
@@ -347,6 +351,8 @@ searchClear?.addEventListener("click", () => {
 /* ------------------------------------------------------------------ */
 /* Linha do tempo                                                     */
 /* ------------------------------------------------------------------ */
+let timelineLimit = 24;
+
 function renderTimeline() {
   const box = $("#timeline");
   if (!box) return;
@@ -361,12 +367,17 @@ function renderTimeline() {
 
   $("#timelineEmpty").hidden = list.length > 0;
   box.innerHTML = "";
+  box._list = list;
   if (!list.length) return;
+
+  const shown = list.slice(0, timelineLimit);
+  const more = $("#timelineMore");
+  if (more) more.hidden = shown.length >= list.length;
 
   const frag = document.createDocumentFragment();
   let year = "";
 
-  list.forEach((p, i) => {
+  shown.forEach((p, i) => {
     const y = p.takenOn ? p.takenOn.slice(0, 4) : "sem-data";
     if (y !== year) {
       year = y;
@@ -391,8 +402,12 @@ function renderTimeline() {
 
   box.appendChild(frag);
   box.dataset.count = String(list.length);
-  box._list = list;
 }
+
+$("#timelineMore")?.addEventListener("click", () => {
+  timelineLimit += 24;
+  renderTimeline();
+});
 
 $("#timeline")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-tl]");
@@ -437,6 +452,7 @@ function updateLightbox() {
   // letra capitular só em histórias longas, para não ficar estranho em legendas curtas
   $("#lbStory").classList.toggle("has-dropcap", story.trim().length > 90);
   $("#lbCount").textContent = `${state.index + 1} / ${state.gallery.length}`;
+  loadComments(p);
 
   const many = state.gallery.length > 1;
   $("#lbPrev").style.visibility = many ? "visible" : "hidden";
@@ -459,11 +475,82 @@ function stepLightbox(delta) {
   updateLightbox();
 }
 
+/* ------------------------------------------------------------------ */
+/* Comentários do casal                                              */
+/* ------------------------------------------------------------------ */
+let commentsFor = null;
+
+function renderCommentList(items) {
+  const list = $("#lbCommentList");
+  const count = $("#lbCommentCount");
+  if (!list) return;
+  count.textContent = items.length ? `(${items.length})` : "";
+
+  if (!items.length) {
+    list.innerHTML = '<li class="comments__empty">Nenhum comentário ainda.</li>';
+    return;
+  }
+
+  list.innerHTML = items
+    .map(
+      (c) => `<li class="comments__item">
+        <p class="comments__body">${escapeHtml(c.body)}</p>
+        <span class="comments__when">${escapeHtml(fmtDate((c.createdAt || "").slice(0, 10)))}</span>
+      </li>`
+    )
+    .join("");
+}
+
+async function loadComments(photo) {
+  const box = $("#lbComments");
+  if (!box) return;
+  box.hidden = false;
+  $("#lbCommentForm").hidden = !loggedIn;
+  $("#lbCommentHint").hidden = loggedIn;
+
+  commentsFor = photo.id;
+  const list = $("#lbCommentList");
+  list.innerHTML = '<li class="comments__empty">Carregando…</li>';
+  $("#lbCommentCount").textContent = "";
+
+  try {
+    const items = await Store.listComments(photo.id);
+    if (commentsFor !== photo.id) return;
+    renderCommentList(items);
+  } catch (e) {
+    if (commentsFor !== photo.id) return;
+    console.warn("Comentários indisponíveis:", e);
+    list.innerHTML =
+      '<li class="comments__empty">Os comentários ainda não estão ativos. Rode o arquivo <code>supabase/comentarios.sql</code> no Supabase.</li>';
+  }
+}
+
+$("#lbCommentForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("#lbCommentInput");
+  const body = input.value.trim();
+  const photo = state.gallery[state.index];
+  if (!body || !photo) return;
+
+  input.value = "";
+  try {
+    await Store.addComment(photo.id, body, state.settings.names || "");
+    const items = await Store.listComments(photo.id);
+    if (commentsFor === photo.id) renderCommentList(items);
+  } catch (ex) {
+    input.value = body;
+    toast("Não foi possível salvar o comentário. " + (ex.message || ""), 4200);
+  }
+});
+
 function closeLightbox() {
   if (document.fullscreenElement === lb) document.exitFullscreen().catch(() => {});
   lb.classList.remove("is-full");
   syncFullBtn();
   lb.hidden = true;
+  commentsFor = null;
+  $("#lbComments").hidden = true;
+  $("#lbCommentList").innerHTML = "";
   $("#lbImg").removeAttribute("src");
   document.body.classList.remove("lb-open");
   document.body.style.overflow = "";
@@ -555,6 +642,7 @@ function showAlbum(album, scroll = true) {
   $("#albumDesc").textContent = album.description || "";
   $("#albumCount").textContent = `${photos.length} ${plural(photos.length, "foto", "fotos")}`;
   $("#albumCinema").hidden = photos.length === 0;
+  $("#albumZip").hidden = photos.length === 0;
   renderGrid($("#photoGrid"), photos);
   $("#albumEmpty").hidden = photos.length > 0;
   if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
@@ -657,10 +745,79 @@ function paint() {
   if (searchInput?.value.trim()) runSearch();
 
   renderFridge();
+  renderRetro();
   $("#cinemaStart").hidden = state.photos.length === 0;
 
   observeReveals();
 }
+
+/* ------------------------------------------------------------------ */
+/* Retrospectiva do ano                                               */
+/* ------------------------------------------------------------------ */
+function retroYears() {
+  return [...new Set(state.photos.map((p) => (p.takenOn || "").slice(0, 4)).filter(Boolean))]
+    .sort()
+    .reverse();
+}
+
+/** Escolhe até 9 fotos: uma por mês, dando preferência a quem tem história. */
+function retroSelection(list) {
+  const byMonth = new Map();
+  for (const p of list) {
+    const key = p.takenOn.slice(0, 7);
+    const cur = byMonth.get(key);
+    const score = (x) => (x.caption || x.title || "").length;
+    if (!cur || score(p) > score(cur)) byMonth.set(key, p);
+  }
+  return [...byMonth.values()].slice(0, 9);
+}
+
+function renderRetro() {
+  const sel = $("#retroYear");
+  const grid = $("#retroGrid");
+  if (!sel || !grid) return;
+
+  const years = retroYears();
+  const previous = sel.value;
+  sel.innerHTML = years.length
+    ? years.map((y) => `<option value="${y}">${y}</option>`).join("")
+    : '<option value="">—</option>';
+  if (years.includes(previous)) sel.value = previous;
+
+  if (!years.length) {
+    $("#retroTitle").textContent = "Nosso ano";
+    $("#retroStats").innerHTML = "";
+    grid.innerHTML = "";
+    $("#retroEmpty").hidden = false;
+    return;
+  }
+
+  const year = sel.value || years[0];
+  const list = state.photos.filter((p) => (p.takenOn || "").startsWith(year));
+  $("#retroTitle").textContent = `Retrospectiva ${year}`;
+  $("#retroEmpty").hidden = list.length > 0;
+
+  const days = new Set(list.map((p) => p.takenOn)).size;
+  const albums = new Set(list.map((p) => p.albumId)).size;
+  const months = new Set(list.map((p) => p.takenOn.slice(0, 7))).size;
+  const places = (state.settings.places || []).length;
+
+  const stats = [
+    [list.length, plural(list.length, "foto", "fotos")],
+    [months, plural(months, "mês com memória", "meses com memória")],
+    [albums, plural(albums, "álbum", "álbuns")],
+    [days, plural(days, "dia especial", "dias especiais")],
+    [places, plural(places, "lugar na geladeira", "lugares na geladeira")],
+  ];
+
+  $("#retroStats").innerHTML = stats
+    .map(([n, label]) => `<div class="retro__stat"><strong>${n}</strong><span>${label}</span></div>`)
+    .join("");
+
+  renderGrid(grid, retroSelection(list));
+}
+
+$("#retroYear")?.addEventListener("change", renderRetro);
 
 async function markLoggedIn() {
   try {
@@ -672,15 +829,61 @@ async function markLoggedIn() {
   }
 }
 
-async function boot() {
-  try {
-    await Store.init();
-  } catch (e) {
-    const box = $("#albumsEmpty");
-    box.textContent = e.message || "Não foi possível carregar o álbum. Recarregue a página.";
-    box.hidden = false;
-    return;
+/* ------------------------------------------------------------------ */
+/* Entrada (álbum privado) e cópia sem internet                       */
+/* ------------------------------------------------------------------ */
+const OFFLINE_KEY = "album-offline-v1";
+const gate = $("#gate");
+const gateForm = $("#gateForm");
+const gateError = $("#gateError");
+const gateBtn = $("#gateBtn");
+
+function showGate(message = "") {
+  document.body.classList.add("gate-locked");
+  if (gate) gate.hidden = false;
+  if (message) {
+    gateError.textContent = message;
+    gateError.hidden = false;
   }
+  setTimeout(() => $("#gatePassword")?.focus(), 80);
+}
+
+function hideGate() {
+  if (gate) gate.hidden = true;
+  document.body.classList.remove("gate-locked");
+}
+
+function saveOffline() {
+  try {
+    localStorage.setItem(
+      OFFLINE_KEY,
+      JSON.stringify({
+        when: new Date().toISOString(),
+        settings: state.settings,
+        albums: state.albums,
+        photos: state.photos,
+      })
+    );
+  } catch {
+    /* sem espaço: segue sem a cópia */
+  }
+}
+
+function loadOffline() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return data && Array.isArray(data.photos) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Carrega os dados e monta a página (com cópia guardada se não houver internet). */
+async function enterSite() {
+  hideGate();
+  if (!music) music = initMusic();
 
   try {
     state.settings = await Store.getSettings();
@@ -688,15 +891,26 @@ async function boot() {
 
     state.albums = await Store.listAlbums();
     state.photos = await Store.listPhotos();
+    saveOffline();
   } catch (e) {
-    console.error("Falha ao carregar dados:", e);
-    const msg =
-      Store.mode === "supabase"
-        ? "Não foi possível carregar as memórias. Verifique se o SQL do Supabase foi executado e se as chaves em config.js estão corretas."
-        : "Não foi possível abrir o álbum neste navegador.";
-    $("#albumsEmpty").textContent = msg;
-    $("#albumsEmpty").hidden = false;
-    return;
+    const cached = loadOffline();
+    if (!cached) {
+      console.error("Falha ao carregar dados:", e);
+      const msg =
+        Store.mode === "supabase"
+          ? "Não foi possível carregar as memórias. Verifique sua internet e recarregue a página."
+          : "Não foi possível abrir o álbum neste navegador.";
+      $("#albumsEmpty").textContent = msg;
+      $("#albumsEmpty").hidden = false;
+      return;
+    }
+
+    console.warn("Sem internet: usando a cópia guardada.", e);
+    state.settings = cached.settings || {};
+    state.albums = cached.albums || [];
+    state.photos = cached.photos || [];
+    applySettings(state.settings);
+    toast("Sem internet: mostrando a última cópia das memórias.");
   }
 
   paint();
@@ -704,6 +918,52 @@ async function boot() {
   route(true);
   booted = true;
   markLoggedIn();
+}
+
+gateForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  // inicia a música aqui, ainda dentro do clique: o navegador libera o áudio
+  if (!music) music = initMusic();
+  gateError.hidden = true;
+  gateBtn.disabled = true;
+  gateBtn.textContent = "Entrando…";
+  try {
+    await Store.signIn($("#gateEmail").value.trim(), $("#gatePassword").value);
+    loggedIn = true;
+    $("#gatePassword").value = "";
+    await enterSite();
+  } catch (ex) {
+    gateError.textContent = ex.message || "Não foi possível entrar.";
+    gateError.hidden = false;
+  } finally {
+    gateBtn.disabled = false;
+    gateBtn.textContent = "Entrar";
+  }
+});
+
+async function boot() {
+  try {
+    await Store.init();
+  } catch (e) {
+    showGate(e.message || "Não foi possível abrir o álbum. Recarregue a página.");
+    gateBtn.disabled = true;
+    return;
+  }
+
+  // modo local não pede e-mail, só a senha do casal
+  const local = Store.mode === "local";
+  $("#gateEmailField").hidden = local;
+  $("#gateEmail").required = !local;
+  $("#gateNote").hidden = !local;
+
+  const has = await Store.hasSession().catch(() => false);
+  if (!has) {
+    showGate();
+    return;
+  }
+
+  loggedIn = true;
+  await enterSite();
 }
 
 /** Atualiza os dados quando o visitante volta para a aba (ex.: depois de subir fotos). */
@@ -1009,7 +1269,7 @@ function openCinema(list) {
   showCinemaSlide();
   cinemaSyncPlay();
   cinemaQueue();
-  if (bgMusic && !bgMusic.playing) bgPlayCurrent();
+  if (music && !music.isPlaying()) music.play();
 }
 
 function closeCinema() {
@@ -1030,7 +1290,7 @@ $("#cinemaClose")?.addEventListener("click", closeCinema);
 $("#cinemaPlay")?.addEventListener("click", cinemaTogglePlay);
 $("#cinemaPrev")?.addEventListener("click", () => cinemaStep(-1));
 $("#cinemaNext")?.addEventListener("click", () => cinemaStep(1));
-$("#cinemaMusic")?.addEventListener("click", () => bgToggle());
+$("#cinemaMusic")?.addEventListener("click", () => music?.toggle());
 
 document.addEventListener("keydown", (e) => {
   if (cinemaEl.hidden) return;
@@ -1041,7 +1301,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     cinemaTogglePlay();
   }
-  if (e.key === "m" || e.key === "M") bgToggle();
+  if (e.key === "m" || e.key === "M") music?.toggle();
 });
 
 let cinemaTouchX = null;
@@ -1053,333 +1313,55 @@ cinemaEl.addEventListener("touchend", (e) => {
   cinemaTouchX = null;
 });
 
-/* ------------------------------------------------------------------ */
-/* Música de fundo (Web Audio — composição suave tocada no fundo)     */
-/* ------------------------------------------------------------------ */
-const bgAudio = document.querySelector("#bgAudio");
+$("#albumZip")?.addEventListener("click", async () => {
+  const album = state.albums.find((a) => a.id === currentAlbumId);
+  const photos = state.photos.filter((p) => p.albumId === currentAlbumId);
+  if (!photos.length) return toast("Este álbum ainda não tem fotos.");
 
-const TRACKS = [
-  { title: "Meu bem", artist: "Banda Catedral", src: "assets/audio/meu-bem.mp3" },
-  { title: "Dois Corações", artist: "Melim", src: "assets/audio/dois-coracoes.mp3" },
-  { title: "Mais do que Imaginei", artist: "Banda Catedral", src: "assets/audio/mais-do-que-imaginei.mp3" },
-  { title: "Se Eu Pudesse", artist: "Banda Catedral", src: "assets/audio/se-eu-pudesse.mp3" },
-  { title: "Trevo (Tu)", artist: "Anavitória", src: "assets/audio/trevo.mp3" },
-  { title: "Você Me Encantou Demais", artist: "Natiruts", src: "assets/audio/voce-me-encantou-demais.mp3" },
-  { title: "Segunda-Feira", artist: "Esteban Tavares", src: "assets/audio/segunda-feira.mp3" },
-  { title: "Último Romance", artist: "Los Hermanos", src: "assets/audio/ultimo-romance.mp3" },
-  { title: "Outra Vida + Por Supuesto", artist: "Nossa Toca (Lucas Mamede)", src: "assets/audio/nossa-toca-medley.mp3" },
-  { title: "Tangerina", artist: "Tiago Iorc & DUDA BEAT", src: "assets/audio/tangerina.mp3" },
-  { title: "Eu Te Devoro", artist: "Djavan", src: "assets/audio/eu-te-devoro.mp3" },
-  { title: "In the Name of Love", artist: "Martin Garrix & Bebe Rexha", src: "assets/audio/in-the-name-of-love.mp3" },
-];
+  const btn = $("#albumZip");
+  const label = btn.querySelector("span");
+  const original = label.textContent;
+  btn.disabled = true;
 
-let bgTrackIndex = 0;
+  const entries = [];
+  let failures = 0;
 
-const bgMusic = {
-  ctx: null,
-  master: null,
-  playing: false,
-  volume: 0.35,
-  mode: null,
-  audioFailed: false,
-  timer: null,
-  base: 0,
-  evIdx: 0,
-  chordStart: 0,
-  chordEnd: 0,
-};
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    label.textContent = `Baixando ${i + 1} de ${photos.length}…`;
+    try {
+      const res = await fetch(p.url);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = new Uint8Array(await res.arrayBuffer());
+      const base = slugify(p.title || "") || "foto";
+      entries.push({ name: `${String(i + 1).padStart(2, "0")}-${base}.jpg`, data });
+    } catch (e) {
+      console.warn("Falhou ao baixar:", p.url, e);
+      failures++;
+    }
+  }
 
-if (bgAudio) {
-  bgAudio.volume = bgMusic.volume;
-  bgAudio.addEventListener("error", () => {
-    bgMusic.audioFailed = true;
-  });
-}
+  label.textContent = original;
+  btn.disabled = false;
 
-const BG = {
-  loopDur: 32,
-  chords: [
-    { notes: [220, 329.63, 293.66, 196], melody: [[0, 1.0, 220], [2, 3.0, 329.63], [1, 5.0, 293.66], [3, 6.5, 196]] },
-    { notes: [174.61, 220, 261.63, 196], melody: [[0, 1.5, 174.61], [1, 3.5, 220], [2, 5.5, 261.63], [3, 7.0, 196]] },
-    { notes: [196, 261.63, 329.63, 246.94], melody: [[0, 1.0, 196], [2, 3.5, 329.63], [1, 5.0, 261.63], [3, 7.5, 246.94]] },
-    { notes: [164.81, 196, 261.63, 220], melody: [[0, 1.5, 164.81], [1, 4.0, 196], [2, 6.0, 261.63], [3, 7.5, 220]] },
-  ],
-  events: [],
-};
+  if (!entries.length) return toast("Não foi possível baixar as fotos agora.");
 
-BG.chords.forEach((c, i) => {
-  for (const ev of c.melody) BG.events.push({ t: i * 8 + ev[1], f: ev[2] });
+  const zip = makeZip(entries);
+  saveBlob(zip, `${slugify(album?.name || "album")}.zip`);
+  toast(
+    failures
+      ? `Zip com ${entries.length} fotos. ${failures} não puderam ser baixadas.`
+      : `Zip pronto com ${entries.length} ${plural(entries.length, "foto", "fotos")}. 🤍`
+  );
 });
 
-function bgSchedulePad(ctx, master, notes, when, end) {
-  const g = ctx.createGain();
-  const peak = 0.5;
-  g.gain.setValueAtTime(0.0001, when);
-  g.gain.exponentialRampToValueAtTime(peak, when + 2.5);
-  g.gain.setValueAtTime(peak, Math.max(end - 2, when + 0.1));
-  g.gain.exponentialRampToValueAtTime(0.0001, end);
-  const f = ctx.createBiquadFilter();
-  f.type = "lowpass";
-  f.frequency.value = 700;
-  f.Q.value = 0.4;
-  f.connect(g);
-  g.connect(master);
-  for (const n of notes) {
-    const o = ctx.createOscillator();
-    o.type = "triangle";
-    o.frequency.value = n;
-    const o2 = ctx.createOscillator();
-    o2.type = "sine";
-    o2.frequency.value = n * 2;
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.55;
-    o.connect(g2);
-    o2.connect(g2);
-    g2.connect(f);
-    o.start(when);
-    o2.start(when);
-    o.stop(Math.max(end, when + 0.1));
-    o2.stop(Math.max(end, when + 0.1));
-  }
-}
-
-function bgPluck(ctx, master, f, when, end) {
-  const o = ctx.createOscillator();
-  o.type = "sine";
-  o.frequency.value = f;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, when);
-  g.gain.exponentialRampToValueAtTime(0.2, when + 0.05);
-  g.gain.setValueAtTime(0.2, Math.max(end - 0.05, when + 0.06));
-  g.gain.exponentialRampToValueAtTime(0.0001, end);
-  o.connect(g);
-  g.connect(master);
-  o.start(when);
-  o.stop(end);
-}
-
-function bgTick() {
-  if (!bgMusic.ctx) return;
-  const ctx = bgMusic.ctx;
-  const now = ctx.currentTime;
-  if (now >= bgMusic.base + BG.loopDur) {
-    bgMusic.base += BG.loopDur;
-    bgMusic.evIdx = 0;
-  }
-  const ev = BG.events[bgMusic.evIdx];
-  const start = bgMusic.base + ev.t;
-  if (now < start + 1.6) return;
-  bgPluck(ctx, bgMusic.master, ev.f, start, start + 1.6);
-  bgMusic.evIdx += 1;
-}
-
-function bgInit() {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AC();
-  const master = ctx.createGain();
-  master.gain.value = bgMusic.volume;
-  master.connect(ctx.destination);
-  bgMusic.ctx = ctx;
-  bgMusic.master = master;
-  bgMusic.playing = true;
-  bgMusic.base = ctx.currentTime + 0.6;
-  bgMusic.evIdx = 0;
-  bgMusic.chordStart = bgMusic.base;
-  bgMusic.chordEnd = bgMusic.chordStart + 8;
-  bgSchedulePad(ctx, master, BG.chords[0].notes, bgMusic.chordStart, bgMusic.chordEnd);
-  bgMusic.timer = setInterval(bgTick, 250);
-  bgMusic.ctx.resume();
-  bgSetPlaying(true);
-}
-
-function bgSetPlaying(p) {
-  bgMusic.playing = p;
-  const btn = $("#bgMusic");
-  const dock = document.querySelector("#musicDock");
-  btn.classList.toggle("is-playing", p);
-  if (dock) dock.classList.toggle("is-playing", p);
-  btn.setAttribute("aria-pressed", p ? "true" : "false");
-  const play = btn.querySelector(".bg-music__play");
-  const pause = btn.querySelector(".bg-music__pause");
-  if (play) play.style.display = p ? "none" : "inline";
-  if (pause) pause.style.display = p ? "inline" : "none";
-
-  const cm = document.querySelector("#cinemaMusic");
-  if (cm) {
-    cm.classList.toggle("is-on", p);
-    cm.setAttribute("aria-pressed", String(p));
-  }
-}
-
-function bgStartFallback() {
-  if (bgMusic.ctx) {
-    bgMusic.mode = "web";
-    bgMusic.ctx.resume();
-    bgSetPlaying(true);
-  } else {
-    bgMusic.mode = "web";
-    bgInit();
-  }
-}
-
-function bgPlayCurrent() {
-  if (!bgAudio) return;
-  bgAudio.volume = bgMusic.volume;
-  const p = bgAudio.play();
-  if (p && typeof p.then === "function") {
-    p.then(() => {
-      bgMusic.mode = "song";
-      bgSetPlaying(true);
-    }).catch(() => {
-      bgMusic.audioFailed = true;
-      bgStartFallback();
-    });
-  } else {
-    bgMusic.mode = "song";
-    bgSetPlaying(true);
-  }
-}
-
-/* Ao abrir o site, tenta tocar sozinho. Se o navegador bloquear,
-   a música começa no primeiro toque, clique ou tecla. */
-let autoplayArmed = false;
-
-function armAutoplay() {
-  if (autoplayArmed) return;
-  autoplayArmed = true;
-  const start = (e) => {
-    window.removeEventListener("pointerdown", start, true);
-    window.removeEventListener("keydown", start, true);
-    window.removeEventListener("touchstart", start, true);
-    autoplayArmed = false;
-    if (bgMusic.playing) return;
-    // os botões da música já tratam o próprio clique
-    if (e.target?.closest?.("#musicDock, #cinemaMusic")) return;
-    bgPlayCurrent();
-  };
-  window.addEventListener("pointerdown", start, true);
-  window.addEventListener("keydown", start, true);
-  window.addEventListener("touchstart", start, true);
-}
-
-function autoplayMusic() {
-  if (!bgAudio || bgMusic.playing) return;
-  bgAudio.volume = bgMusic.volume;
-  const p = bgAudio.play();
-  if (!p || typeof p.then !== "function") {
-    bgMusic.mode = "song";
-    bgSetPlaying(true);
-    return;
-  }
-  p.then(() => {
-    bgMusic.mode = "song";
-    bgSetPlaying(true);
-  }).catch(() => armAutoplay());
-}
-
-function bgToggle() {
-  if (bgMusic.playing) {
-    if (bgMusic.mode === "song" && bgAudio) bgAudio.pause();
-    else if (bgMusic.ctx) bgMusic.ctx.suspend();
-    bgSetPlaying(false);
-    return;
-  }
-  if (!bgMusic.audioFailed && bgAudio) {
-    bgPlayCurrent();
-    return;
-  }
-  bgStartFallback();
-}
-
-function bgRenderTrack() {
-  const tr = TRACKS[bgTrackIndex];
-  const title = document.querySelector(".music-dock__title");
-  const artist = document.querySelector(".music-dock__artist");
-  if (title) title.textContent = tr.title;
-  if (artist) artist.textContent = tr.artist;
-}
-
-function bgLoadTrack(i) {
-  bgTrackIndex = ((i % TRACKS.length) + TRACKS.length) % TRACKS.length;
-  if (bgAudio) {
-    bgAudio.src = TRACKS[bgTrackIndex].src;
-    bgAudio.load();
-  }
-  bgRenderTrack();
-}
-
-function bgNext(play) {
-  bgLoadTrack(bgTrackIndex + 1);
-  if (play) bgPlayCurrent();
-}
-
-function bgPrev() {
-  if (bgAudio && bgAudio.currentTime > 3) {
-    bgAudio.currentTime = 0;
-    return;
-  }
-  bgLoadTrack(bgTrackIndex - 1);
-  if (bgMusic.playing) bgPlayCurrent();
-}
-
-bgSetPlaying(false);
-$("#bgMusic").addEventListener("click", () => bgToggle());
-
-const bgNextBtn = document.querySelector("#bgNext");
-const bgPrevBtn = document.querySelector("#bgPrev");
-if (bgNextBtn) bgNextBtn.addEventListener("click", () => bgNext(bgMusic.playing));
-if (bgPrevBtn) bgPrevBtn.addEventListener("click", () => bgPrev());
-if (bgAudio) bgAudio.addEventListener("ended", () => bgNext(true));
-
-bgRenderTrack();
-
-function bgApplyVolume() {
-  if (bgAudio) bgAudio.volume = bgMusic.volume;
-  if (bgMusic.master) bgMusic.master.gain.value = bgMusic.volume;
-  const range = document.querySelector("#bgVolRange");
-  if (range && document.activeElement !== range) range.value = String(Math.round(bgMusic.volume * 100));
-}
-
-function bgSetVolume(v) {
-  bgMusic.volume = Math.min(1, Math.max(0.02, v));
-  bgApplyVolume();
-}
-
-function bgSetVolUp() {
-  bgSetVolume(bgMusic.volume * 1.25);
-}
-
-function bgSetVolDown() {
-  bgSetVolume(bgMusic.volume * 0.8);
-}
-
-const bgVolRange = document.querySelector("#bgVolRange");
-if (bgVolRange) {
-  bgVolRange.addEventListener("input", () => bgSetVolume(Number(bgVolRange.value) / 100));
-}
-
-const bgDock = document.querySelector("#musicDock");
-if (bgDock) {
-  const syncDock = () => {
-    bgDock.classList.toggle("is-compact", window.scrollY > 90);
-  };
-  const expandDock = () => bgDock.classList.remove("is-compact");
-  window.addEventListener("scroll", syncDock, { passive: true });
-  syncDock();
-  bgDock.addEventListener("mouseenter", expandDock);
-  bgDock.addEventListener("mouseleave", syncDock);
-  bgDock.addEventListener("focusin", expandDock);
-  bgDock.addEventListener("focusout", (e) => {
-    if (!bgDock.contains(e.relatedTarget)) syncDock();
-  });
-  bgDock.addEventListener("pointerdown", expandDock, { passive: true });
-}
-
-$("#bgVolUp").addEventListener("click", bgSetVolUp);
-$("#bgVolDown").addEventListener("click", bgSetVolDown);
-
 boot();
-autoplayMusic();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Service worker:", e));
+  });
+}
 
 document.addEventListener("visibilitychange", refreshData);
 window.addEventListener("focus", refreshData);
