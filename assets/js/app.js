@@ -931,7 +931,6 @@ const TRACKS = [
   { title: "Outra Vida + Por Supuesto", artist: "Nossa Toca (Lucas Mamede)", src: "assets/audio/nossa-toca-medley.mp3" },
   { title: "Tangerina", artist: "Tiago Iorc & DUDA BEAT", src: "assets/audio/tangerina.mp3" },
   { title: "Eu Te Devoro", artist: "Djavan", src: "assets/audio/eu-te-devoro.mp3" },
-  { title: "Só Hoje", artist: "Jota Quest", src: "assets/audio/so-hoje.mp3" },
   { title: "In the Name of Love", artist: "Martin Garrix & Bebe Rexha", src: "assets/audio/in-the-name-of-love.mp3" },
 ];
 
@@ -1102,6 +1101,43 @@ function bgPlayCurrent() {
   }
 }
 
+/* Ao abrir o site, tenta tocar sozinho. Se o navegador bloquear,
+   a música começa no primeiro toque, clique ou tecla. */
+let autoplayArmed = false;
+
+function armAutoplay() {
+  if (autoplayArmed) return;
+  autoplayArmed = true;
+  const start = (e) => {
+    window.removeEventListener("pointerdown", start, true);
+    window.removeEventListener("keydown", start, true);
+    window.removeEventListener("touchstart", start, true);
+    autoplayArmed = false;
+    if (bgMusic.playing) return;
+    // os botões da música já tratam o próprio clique
+    if (e.target?.closest?.("#musicDock, #cinemaMusic")) return;
+    bgPlayCurrent();
+  };
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", start, true);
+  window.addEventListener("touchstart", start, true);
+}
+
+function autoplayMusic() {
+  if (!bgAudio || bgMusic.playing) return;
+  bgAudio.volume = bgMusic.volume;
+  const p = bgAudio.play();
+  if (!p || typeof p.then !== "function") {
+    bgMusic.mode = "song";
+    bgSetPlaying(true);
+    return;
+  }
+  p.then(() => {
+    bgMusic.mode = "song";
+    bgSetPlaying(true);
+  }).catch(() => armAutoplay());
+}
+
 function bgToggle() {
   if (bgMusic.playing) {
     if (bgMusic.mode === "song" && bgAudio) bgAudio.pause();
@@ -1204,6 +1240,7 @@ $("#bgVolUp").addEventListener("click", bgSetVolUp);
 $("#bgVolDown").addEventListener("click", bgSetVolDown);
 
 boot();
+autoplayMusic();
 
 document.addEventListener("visibilitychange", refreshData);
 window.addEventListener("focus", refreshData);

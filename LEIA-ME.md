@@ -85,7 +85,7 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Adicionar um ímã de viagem | **Viagens** → lugar, país, história e foto (opcional) |
 | Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
-| Músicas da playlist (13) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · Só Hoje (Jota Quest) · In the Name of Love (Martin Garrix & Bebe Rexha) |
+| Músicas da playlist (12) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · In the Name of Love (Martin Garrix & Bebe Rexha) |
 
 | Ver a foto em tela cheia | clique na foto → botão de **expandir** no canto superior (ou tecla **F** / duplo clique na imagem) |
 
