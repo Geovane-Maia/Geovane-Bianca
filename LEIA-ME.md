@@ -87,7 +87,6 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Adicionar um ímã de viagem | **Viagens** → lugar, país, história e foto (opcional) |
 | Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
 | Baixar o álbum inteiro | dentro do álbum → **Baixar álbum (.zip)** |
-| Comentar uma foto | clique na foto → campo **Comentários** embaixo da história |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
 | Áudio leve | as 12 músicas foram recomprimidas em 96 kbps (56 MB → 34 MB); o site carrega só a música que está tocando |
 | Músicas da playlist (12) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · In the Name of Love (Martin Garrix & Bebe Rexha) |
@@ -179,13 +178,6 @@ Arquivos que fazem isso funcionar: `manifest.webmanifest`, `sw.js` e `assets/img
 
 ---
 
-## 4.2 Comentários nas fotos (ativar uma vez)
-
-Rode `supabase/comentarios.sql` no **SQL Editor** do Supabase. Depois disso, cada foto
-tem um campo de comentário na tela cheia. Só quem está logado lê e escreve.
-
----
-
 ## 4.3 Fechar o álbum de verdade (opcional)
 
 O site **já pede login** para abrir. Para o banco também recusar quem não entrou, rode
@@ -237,7 +229,6 @@ Geovane-Bianca/
 ├─ supabase/
 │  ├─ schema.sql           ← banco + storage + segurança
 │  ├─ seguranca-edicao.sql ← restringe a edição ao dono
-│  ├─ comentarios.sql      ← tabela de comentários das fotos
 │  ├─ album-privado.sql    ← fecha a leitura pública
 │  └─ corrigir-acentos.sql ← correção pontual de textos
 ├─ .github/workflows/pages.yml

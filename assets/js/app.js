@@ -383,7 +383,6 @@ function updateLightbox() {
   // letra capitular só em histórias longas, para não ficar estranho em legendas curtas
   $("#lbStory").classList.toggle("has-dropcap", story.trim().length > 90);
   $("#lbCount").textContent = `${state.index + 1} / ${state.gallery.length}`;
-  loadComments(p);
 
   const many = state.gallery.length > 1;
   $("#lbPrev").style.visibility = many ? "visible" : "hidden";
@@ -406,82 +405,11 @@ function stepLightbox(delta) {
   updateLightbox();
 }
 
-/* ------------------------------------------------------------------ */
-/* Comentários do casal                                              */
-/* ------------------------------------------------------------------ */
-let commentsFor = null;
-
-function renderCommentList(items) {
-  const list = $("#lbCommentList");
-  const count = $("#lbCommentCount");
-  if (!list) return;
-  count.textContent = items.length ? `(${items.length})` : "";
-
-  if (!items.length) {
-    list.innerHTML = '<li class="comments__empty">Nenhum comentário ainda.</li>';
-    return;
-  }
-
-  list.innerHTML = items
-    .map(
-      (c) => `<li class="comments__item">
-        <p class="comments__body">${escapeHtml(c.body)}</p>
-        <span class="comments__when">${escapeHtml(fmtDate((c.createdAt || "").slice(0, 10)))}</span>
-      </li>`
-    )
-    .join("");
-}
-
-async function loadComments(photo) {
-  const box = $("#lbComments");
-  if (!box) return;
-  box.hidden = false;
-  $("#lbCommentForm").hidden = !loggedIn;
-  $("#lbCommentHint").hidden = loggedIn;
-
-  commentsFor = photo.id;
-  const list = $("#lbCommentList");
-  list.innerHTML = '<li class="comments__empty">Carregando…</li>';
-  $("#lbCommentCount").textContent = "";
-
-  try {
-    const items = await Store.listComments(photo.id);
-    if (commentsFor !== photo.id) return;
-    renderCommentList(items);
-  } catch (e) {
-    if (commentsFor !== photo.id) return;
-    console.warn("Comentários indisponíveis:", e);
-    list.innerHTML =
-      '<li class="comments__empty">Os comentários ainda não estão ativos. Rode o arquivo <code>supabase/comentarios.sql</code> no Supabase.</li>';
-  }
-}
-
-$("#lbCommentForm")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const input = $("#lbCommentInput");
-  const body = input.value.trim();
-  const photo = state.gallery[state.index];
-  if (!body || !photo) return;
-
-  input.value = "";
-  try {
-    await Store.addComment(photo.id, body, state.settings.names || "");
-    const items = await Store.listComments(photo.id);
-    if (commentsFor === photo.id) renderCommentList(items);
-  } catch (ex) {
-    input.value = body;
-    toast("Não foi possível salvar o comentário. " + (ex.message || ""), 4200);
-  }
-});
-
 function closeLightbox() {
   if (document.fullscreenElement === lb) document.exitFullscreen().catch(() => {});
   lb.classList.remove("is-full");
   syncFullBtn();
   lb.hidden = true;
-  commentsFor = null;
-  $("#lbComments").hidden = true;
-  $("#lbCommentList").innerHTML = "";
   $("#lbImg").removeAttribute("src");
   document.body.classList.remove("lb-open");
   document.body.style.overflow = "";
