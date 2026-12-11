@@ -7,9 +7,9 @@
 Site de álbum de fotos e diário de memórias, feito para ser **rápido, bonito e fácil de usar**.
 Funciona no computador e no celular, com área administrativa protegida por senha.
 
-> ⚠️ **Privacidade:** o repositório é público (necessário para o GitHub Pages gratuito),
-> então o código é visível. As **fotos** ficam privadas depois que você rodar
-> `supabase/album-privado.sql` uma vez — veja a seção 4.3.
+> ⚠️ **Privacidade:** o site é **público** (qualquer pessoa com o link vê as memórias),
+> mas **só o dono edita** — o painel `admin.html` pede login. Se um dia quiserem fechar
+> a leitura, rode `supabase/album-privado.sql` (veja a seção 4.3).
 
 ---
 
@@ -17,13 +17,14 @@ Funciona no computador e no celular, com área administrativa protegida por senh
 
 1. Dê **duplo clique** em `iniciar.bat`
    *(ele sobe o servidor com `servir.py` e abre `http://localhost:5500`)*
-2. Clique em **Entrar** (canto superior direito).
+2. O álbum abre direto, sem senha. Para **editar**, use **Entrar** (canto superior
+   direito), que leva ao painel do casal.
 
 > **Modo local:** sem as chaves do Supabase, as fotos ficam salvas **só neste navegador**
 > (IndexedDB) e a senha padrão é **`nossamor`** (`LOCAL_PASS` em `config.js`).
 
-> **Cache:** os arquivos JS/CSS usam `?v=3` na URL. Ao alterar o site, aumente esse
-> número nos imports/HTML (ex.: `?v=4`) para o navegador não mostrar a versão antiga.
+> **Cache:** os arquivos JS/CSS usam `?v=...` na URL. Ao alterar o site, aumente esse
+> número nos imports/HTML (ex.: `?v=32`) para o navegador não mostrar a versão antiga.
 
 ---
 
@@ -182,21 +183,22 @@ Arquivos que fazem isso funcionar: `manifest.webmanifest`, `sw.js` e `assets/img
 
 ---
 
-## 4.3 Fechar o álbum de verdade (recomendado)
+## 4.3 Quem vê e quem edita
 
-O site **já pede login** para abrir. Para o banco e os arquivos também recusarem quem não
-entrou, rode `supabase/album-privado.sql` no **SQL Editor**. O arquivo tem o bloco para
-voltar atrás, caso vocês queiram o site público de novo.
+O **site é público**: qualquer pessoa com o link vê a capa, os álbuns, as fotos e os
+ímãs, **sem login**. A **edição** continua só sua: `admin.html` pede o login do Supabase
+e as políticas de escrita do banco ficam presas ao seu usuário (uid).
 
-Depois de rodar:
+Para o banco e os arquivos também aceitarem visitantes, rode
+`supabase/album-publico.sql` no **SQL Editor** uma vez. Ele abre a leitura e mantém a
+escrita do dono.
 
-- o site só mostra álbuns, fotos e ímãs para quem entrou;
-- o link direto de uma imagem deixa de abrir;
-- o site pede sozinho um **link temporário** (1 dia) para cada imagem. Não precisa
-  fazer nada: o código novo já faz isso, e a área do casal também.
+Se um dia quiserem voltar ao álbum fechado (só quem entrou vê), rode
+`supabase/album-privado.sql`. Para abrir de novo, rode `album-publico.sql`. Os dois
+arquivos podem ser repetidos sem problema.
 
-> O cartão de compartilhamento do WhatsApp usa a foto de capa por um link público.
-> Com o bucket fechado, o cartão pode aparecer sem imagem. O site continua funcionando.
+> O cartão de compartilhamento do WhatsApp usa a foto de capa por um link público — com o
+> site público ele aparece normalmente.
 
 ---
 
@@ -247,7 +249,8 @@ Geovane-Bianca/
 ├─ supabase/
 │  ├─ schema.sql           ← banco + storage + segurança
 │  ├─ seguranca-edicao.sql ← restringe a edição ao dono
-│  ├─ album-privado.sql    ← fecha a leitura pública (tabelas e arquivos)
+│  ├─ album-publico.sql    ← abre a leitura pública (site que todos veem)
+│  ├─ album-privado.sql    ← fecha a leitura pública (só quem entrou vê)
 │  ├─ espaco.sql           ← função que soma o espaço usado
 │  └─ corrigir-acentos.sql ← correção pontual de textos
 ├─ .github/workflows/pages.yml
@@ -260,7 +263,7 @@ Geovane-Bianca/
 
 | Ação | Quem pode |
 |---|---|
-| Ver o site, álbuns e fotos | **só quem entrou** com o e-mail e a senha do casal |
+| Ver o site, álbuns e fotos | **qualquer visitante** (site público) |
 | Entrar no painel | só quem tem **e-mail + senha** do Supabase |
 | Criar/editar/excluir fotos e álbuns | só o **dono** (uid fixado nas políticas) |
 
@@ -268,6 +271,7 @@ Checklist:
 
 - [x] Leitura pública e escrita bloqueada para visitantes (RLS no banco)
 - [x] Chave `secret` **nunca** fica no site — só a `publishable`/`anon`
+- [x] Rodar `supabase/album-publico.sql` no SQL Editor (leitura pública)
 - [x] Rodar `supabase/seguranca-edicao.sql` no SQL Editor (restrito ao seu usuário)
   *(aplicado em 10/12/2026 via `python supabase/aplicar-seguranca.py`: políticas
   "escrita do dono" ativas em `settings`, `albums`, `photos` e no bucket `memorias`)*
@@ -284,6 +288,5 @@ Outras dicas:
 - Troque a senha do modo local em `assets/js/config.js` (`LOCAL_PASS`).
 - Use uma senha **forte e exclusiva** no usuário do Supabase.
 - Como o álbum é público, evite subir documentos ou prints com dados pessoais.
-- Para um álbum **privado**, troque as políticas de leitura de `using (true)`
-  para `to authenticated` (aí até para ver é preciso entrar).
+- Para um álbum **privado**, rode `supabase/album-privado.sql` (aí até para ver é preciso entrar).
 - O contador “Juntos há X anos, Y meses e Z dias” usa a data de **Aparência**.

@@ -1,4 +1,4 @@
-import { Store } from "./store.js?v=7";
+import { Store } from "./store.js?v=8";
 import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=6";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
@@ -619,28 +619,9 @@ async function markLoggedIn() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Entrada (álbum privado) e cópia sem internet                       */
+/* Cópia sem internet                                                 */
 /* ------------------------------------------------------------------ */
 const OFFLINE_KEY = "album-offline-v1";
-const gate = $("#gate");
-const gateForm = $("#gateForm");
-const gateError = $("#gateError");
-const gateBtn = $("#gateBtn");
-
-function showGate(message = "") {
-  document.body.classList.add("gate-locked");
-  if (gate) gate.hidden = false;
-  if (message) {
-    gateError.textContent = message;
-    gateError.hidden = false;
-  }
-  setTimeout(() => $("#gatePassword")?.focus(), 80);
-}
-
-function hideGate() {
-  if (gate) gate.hidden = true;
-  document.body.classList.remove("gate-locked");
-}
 
 function saveOffline() {
   try {
@@ -671,7 +652,6 @@ function loadOffline() {
 
 /** Carrega os dados e monta a página (com cópia guardada se não houver internet). */
 async function enterSite() {
-  hideGate();
   if (!music) music = initMusic();
 
   try {
@@ -709,50 +689,20 @@ async function enterSite() {
   markLoggedIn();
 }
 
-gateForm?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  // inicia a música aqui, ainda dentro do clique: o navegador libera o áudio
-  if (!music) music = initMusic();
-  music.play();
-  gateError.hidden = true;
-  gateBtn.disabled = true;
-  gateBtn.textContent = "Entrando…";
-  try {
-    await Store.signIn($("#gateEmail").value.trim(), $("#gatePassword").value);
-    loggedIn = true;
-    $("#gatePassword").value = "";
-    await enterSite();
-  } catch (ex) {
-    gateError.textContent = ex.message || "Não foi possível entrar.";
-    gateError.hidden = false;
-  } finally {
-    gateBtn.disabled = false;
-    gateBtn.textContent = "Entrar";
-  }
-});
-
 async function boot() {
   try {
     await Store.init();
   } catch (e) {
-    showGate(e.message || "Não foi possível abrir o álbum. Recarregue a página.");
-    gateBtn.disabled = true;
+    console.error("Falha ao abrir o álbum:", e);
+    $("#albumsEmpty").textContent =
+      e.message || "Não foi possível abrir o álbum. Recarregue a página.";
+    $("#albumsEmpty").hidden = false;
     return;
   }
 
-  // modo local não pede e-mail, só a senha do casal
-  const local = Store.mode === "local";
-  $("#gateEmailField").hidden = local;
-  $("#gateEmail").required = !local;
-  $("#gateNote").hidden = !local;
-
-  const has = await Store.hasSession().catch(() => false);
-  if (!has) {
-    showGate();
-    return;
-  }
-
-  loggedIn = true;
+  // O site é público: qualquer visitante vê as memórias.
+  // A edição fica no painel (admin.html), protegida pelo login do casal.
+  loggedIn = await Store.hasSession().catch(() => false);
   await enterSite();
 }
 

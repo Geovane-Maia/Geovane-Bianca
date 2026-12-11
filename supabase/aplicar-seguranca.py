@@ -1,10 +1,13 @@
-"""Aplica o arquivo seguranca-edicao.sql no projeto Supabase.
+"""Aplica um arquivo .sql do projeto no Supabase.
 
 Uso:
     1. Crie um arquivo .env na raiz do projeto com:
            SUPABASE_ACCESS_TOKEN=sbp_...
            SUPABASE_PROJECT_REF=rrsllofnjiaozpuifsuz
-    2. Rode:  python supabase/aplicar-seguranca.py
+    2. Rode:
+           python supabase/aplicar-seguranca.py                     (padrão)
+           python supabase/aplicar-seguranca.py album-publico.sql   (site público)
+           python supabase/aplicar-seguranca.py album-privado.sql   (site privado)
 
 O token é um "Personal Access Token" do Supabase
 (https://supabase.com/dashboard/account/tokens).
@@ -18,7 +21,9 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SQL_FILE = Path(__file__).resolve().parent / "seguranca-edicao.sql"
+SQL_FILE = Path(__file__).resolve().parent / (
+    sys.argv[1] if len(sys.argv) > 1 else "seguranca-edicao.sql"
+)
 DEFAULT_REF = "rrsllofnjiaozpuifsuz"
 
 
@@ -63,7 +68,7 @@ def main() -> int:
         },
     )
 
-    print(f"Aplicando seguranca-edicao.sql no projeto {ref} ...")
+    print(f"Aplicando {SQL_FILE.name} no projeto {ref} ...")
     try:
         with urllib.request.urlopen(req, timeout=90) as resp:
             raw = resp.read().decode("utf-8", "replace")
@@ -84,7 +89,7 @@ def main() -> int:
             print(json.dumps(data, indent=2, ensure_ascii=False)[:4000])
         except json.JSONDecodeError:
             print(raw[:2000])
-    print("\nPronto. As políticas de escrita agora são só do dono.")
+    print(f"\nPronto. {SQL_FILE.name} aplicado.")
     return 0
 
 

@@ -31,38 +31,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=30" />
+  <link rel="stylesheet" href="assets/css/style.css?v=31" />
 </head>
-<body class="gate-locked">
-
-  <!-- ░░ ENTRADA (álbum privado) ░░ -->
-  <section class="gate" id="gate" aria-label="Entrar no álbum">
-    <div class="gate__card">
-      <p class="eyebrow">Nosso álbum</p>
-      <h1>Só nós dois</h1>
-      <p class="gate__hint" id="gateHint">Entre para ver as memórias do casal.</p>
-
-      <form class="gate__form" id="gateForm" novalidate>
-        <label class="field" id="gateEmailField">
-          <span>E-mail</span>
-          <input type="email" id="gateEmail" autocomplete="username" placeholder="voce@email.com" />
-        </label>
-        <label class="field">
-          <span>Senha</span>
-          <input type="password" id="gatePassword" autocomplete="current-password" placeholder="••••••••" required />
-        </label>
-        <p class="form__error" id="gateError" hidden></p>
-        <button class="btn gate__btn" type="submit" id="gateBtn">Entrar</button>
-      </form>
-
-      <p class="gate__note" id="gateNote" hidden>
-        Modo local: use a senha do casal. As fotos ficam neste navegador.
-      </p>
-      <p class="gate__offline" id="gateOffline" hidden>
-        Sem internet agora. Se você já entrou neste aparelho antes, pode abrir as fotos guardadas.
-      </p>
-    </div>
-  </section>
+<body>
 
   <div class="scroll-progress" aria-hidden="true"><span id="scrollBar"></span></div>
 
@@ -319,6 +290,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=31"></script>
+  <script type="module" src="assets/js/app.js?v=32"></script>
 </body>
 </html>

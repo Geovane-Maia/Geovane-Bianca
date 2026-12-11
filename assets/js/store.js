@@ -402,6 +402,19 @@ function makeSupabaseBackend(client) {
     /** Troca caminhos do bucket por links assinados (com cópia guardada). */
     async signPaths(paths) {
       const out = new Map();
+      // Site público: visitante sem login usa links públicos (o bucket é aberto).
+      // Só quem entrou no painel recebe links assinados.
+      try {
+        const { data } = await client.auth.getSession();
+        if (!data?.session?.user) {
+          for (const p of paths) {
+            if (p) out.set(p, client.storage.from(BUCKET).getPublicUrl(p).data.publicUrl);
+          }
+          return out;
+        }
+      } catch {
+        return out;
+      }
       const now = Date.now();
       const need = [];
       for (const p of paths) {
