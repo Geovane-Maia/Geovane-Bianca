@@ -957,6 +957,20 @@ body.lb-open .music-dock {
 }
 
 .map-pin:hover .map-pin__dot { fill: var(--ink); }
+.map-pin.is-sending .map-pin__dot { fill: var(--ink); }
+
+.map-pin__halo {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.map-pin.is-sending .map-pin__halo { animation: pinSend 0.9s ease-out both; }
+
+@keyframes pinSend {
+  0% { transform: scale(1); opacity: 1; }
+  70% { transform: scale(2.6); opacity: 0.35; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
 
 .fridge {
   position: relative;
@@ -994,6 +1008,8 @@ body.lb-open .music-dock {
 }
 
 .fridge__top {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1029,7 +1045,22 @@ body.lb-open .music-dock {
 
 .fridge__stats i { font-style: normal; color: var(--beige-2); }
 
+.fridge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(110% 80% at 50% -10%, rgba(255, 241, 214, 0.85), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.fridge.is-lit::after { opacity: 1; }
+
 .fridge__board {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: clamp(30px, 3.4vw, 44px) clamp(18px, 2.6vw, 30px);
@@ -1075,6 +1106,20 @@ body.lb-open .music-dock {
   30% { transform: rotate(calc(var(--tilt, 0deg) + 2.4deg)) translateY(-3px) scale(1.01); }
   62% { transform: rotate(calc(var(--tilt, 0deg) - 1.6deg)) translateY(-7px) scale(1.02); }
   100% { transform: rotate(0deg) translateY(-6px) scale(1.02); }
+}
+
+.magnet.is-flying {
+  z-index: 5;
+  will-change: transform;
+}
+
+.magnet.is-landed { animation: magnetClac 0.46s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+
+@keyframes magnetClac {
+  0% { transform: rotate(calc(var(--tilt, 0deg) - 3.4deg)) translateY(-3px) scale(1.05); }
+  42% { transform: rotate(calc(var(--tilt, 0deg) + 1.9deg)) translateY(1px) scale(0.985); }
+  72% { transform: rotate(calc(var(--tilt, 0deg) - 0.7deg)) translateY(0) scale(1.006); }
+  100% { transform: rotate(var(--tilt, 0deg)) translateY(0) scale(1); }
 }
 
 .magnet__cap {

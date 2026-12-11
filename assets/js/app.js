@@ -893,7 +893,7 @@ function magnetHtml(p, i) {
     ? `type="button" data-magnet-photo="${photo.id}" aria-label="Abrir a foto de ${escapeHtml(p.name)}"`
     : "";
   const tag = photo ? "button" : "div";
-  return `<${tag} class="magnet${photo ? " magnet--photo" : ""}" style="--tilt:${tilt}deg" ${open}>
+  return `<${tag} class="magnet${photo ? " magnet--photo" : ""}" data-place-id="${p.id}" style="--tilt:${tilt}deg" ${open}>
     <span class="magnet__cap" aria-hidden="true"></span>
     <span class="magnet__media">
       ${
@@ -952,7 +952,7 @@ function renderMap(places) {
       const cy = y.toFixed(1);
       posById.set(p.id, [Number(cx), Number(cy)]);
       out.push(
-        `<g class="map-pin"><circle class="map-pin__halo" cx="${cx}" cy="${cy}" r="8.5"/>` +
+        `<g class="map-pin" data-place-id="${p.id}"><circle class="map-pin__halo" cx="${cx}" cy="${cy}" r="8.5"/>` +
           `<circle class="map-pin__dot" cx="${cx}" cy="${cy}" r="3.4"/>` +
           `<title>${escapeHtml(p.name)} · ${escapeHtml(country.name)}</title></g>`
       );
@@ -1020,6 +1020,112 @@ function renderFridge() {
   if (sig === fridgeSig) return;
   fridgeSig = sig;
   board.innerHTML = places.map(magnetHtml).join("");
+  watchFridge();
+
+  // se a seção já está na tela, os ímãs voam agora
+  const box = section.getBoundingClientRect();
+  if (box.top < window.innerHeight * 0.9 && box.bottom > 0) {
+    setTimeout(playFridgeFlight, 400);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Ímãs saindo do mapa e grudando na geladeira                        */
+/* ------------------------------------------------------------------ */
+let flewKey = "";
+let fridgeWatched = false;
+
+/** Curva do ímã: sai do ponto do mapa e chega no lugar dele na geladeira. */
+function flightFrames(dx, dy, tilt) {
+  const cx = dx * 0.5 + Math.min(90, Math.abs(dx) * 0.18) * (dx < 0 ? -1 : 1);
+  const cy = dy * 0.5 - Math.max(70, Math.abs(dx) * 0.26);
+  const steps = [0, 0.16, 0.32, 0.5, 0.68, 0.84, 0.94, 1];
+  return steps.map((t) => {
+    const u = 1 - t;
+    const x = u * u * dx + 2 * u * t * cx;
+    const y = u * u * dy + 2 * u * t * cy;
+    const spin = tilt + tilt * 2.2 * Math.pow(1 - t, 1.6);
+    const scale = 0.34 + 0.66 * (1 - (1 - t) * (1 - t));
+    return {
+      offset: t,
+      opacity: t === 0 ? 0 : 1,
+      transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${spin.toFixed(2)}deg) scale(${scale.toFixed(3)})`,
+    };
+  });
+}
+
+function playFridgeFlight() {
+  const board = $("#magnetBoard");
+  if (!board || !fridgeSig) return;
+  if (flewKey === fridgeSig) return;
+  const magnets = [...board.querySelectorAll(".magnet")];
+  if (!magnets.length) return;
+  flewKey = fridgeSig;
+  if (REDUCE_MOTION.matches) return;
+
+  const section = $("#viagens");
+  const fridge = board.closest(".fridge");
+
+  magnets.forEach((node, i) => {
+    if (typeof node.animate !== "function") return;
+    const rect = node.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const id = node.dataset.placeId;
+    const pin = id && section ? section.querySelector(`.map-pin[data-place-id="${id}"]`) : null;
+    const dot = pin ? pin.querySelector(".map-pin__dot") : null;
+    const dotBox = dot ? dot.getBoundingClientRect() : null;
+    const fromX = dotBox ? dotBox.left + dotBox.width / 2 : rect.left + rect.width / 2;
+    const fromY = dotBox ? dotBox.top + dotBox.height / 2 : rect.top - 260;
+    const dx = fromX - (rect.left + rect.width / 2);
+    const dy = fromY - (rect.top + rect.height / 2);
+    const tilt = parseFloat(node.style.getPropertyValue("--tilt")) || 0;
+    const delay = i * 90;
+
+    node.classList.add("is-flying");
+    const anim = node.animate(flightFrames(dx, dy, tilt), {
+      duration: Math.round(720 + Math.min(340, Math.hypot(dx, dy) * 0.3)),
+      delay,
+      easing: "linear",
+      fill: "both",
+    });
+
+    if (pin) setTimeout(() => pin.classList.add("is-sending"), delay);
+
+    anim.finished
+      .then(() => {
+        anim.cancel();
+        node.classList.remove("is-flying");
+        node.classList.add("is-landed");
+        setTimeout(() => node.classList.remove("is-landed"), 470);
+        if (pin) setTimeout(() => pin.classList.remove("is-sending"), 300);
+        if (i === magnets.length - 1 && fridge) {
+          fridge.classList.add("is-lit");
+          setTimeout(() => fridge.classList.remove("is-lit"), 1100);
+        }
+      })
+      .catch(() => {
+        anim.cancel();
+        node.classList.remove("is-flying");
+      });
+  });
+}
+
+/** Espera a seção aparecer na tela para soltar os ímãs. */
+function watchFridge() {
+  const section = $("#viagens");
+  if (!section || fridgeWatched) return;
+  fridgeWatched = true;
+  if (!("IntersectionObserver" in window)) {
+    setTimeout(playFridgeFlight, 400);
+    return;
+  }
+  const obs = new IntersectionObserver((entries, self) => {
+    if (!entries.some((en) => en.isIntersecting)) return;
+    self.disconnect();
+    setTimeout(playFridgeFlight, 280);
+  }, { threshold: 0.15 });
+  obs.observe(section);
 }
 
 $("#magnetBoard")?.addEventListener("click", (e) => {
