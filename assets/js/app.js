@@ -502,7 +502,6 @@ function showAlbum(album, scroll = true) {
   $("#albumDesc").textContent = album.description || "";
   $("#albumCount").textContent = `${photos.length} ${plural(photos.length, "foto", "fotos")}`;
   $("#albumCinema").hidden = photos.length === 0;
-  $("#albumZip").hidden = photos.length === 0;
   renderGrid($("#photoGrid"), photos);
   $("#albumEmpty").hidden = photos.length > 0;
   if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
@@ -1380,47 +1379,6 @@ cinemaEl.addEventListener("touchend", (e) => {
   cinemaTouchX = null;
 });
 
-$("#albumZip")?.addEventListener("click", async () => {
-  const album = state.albums.find((a) => a.id === currentAlbumId);
-  const photos = state.photos.filter((p) => p.albumId === currentAlbumId);
-  if (!photos.length) return toast("Este álbum ainda não tem fotos.");
-
-  const btn = $("#albumZip");
-  const label = btn.querySelector("span");
-  const original = label.textContent;
-  btn.disabled = true;
-
-  const entries = [];
-  let failures = 0;
-
-  for (let i = 0; i < photos.length; i++) {
-    const p = photos[i];
-    label.textContent = `Baixando ${i + 1} de ${photos.length}…`;
-    try {
-      const res = await fetch(p.url);
-      if (!res.ok) throw new Error(String(res.status));
-      const data = new Uint8Array(await res.arrayBuffer());
-      const base = slugify(p.title || "") || "foto";
-      entries.push({ name: `${String(i + 1).padStart(2, "0")}-${base}.jpg`, data });
-    } catch (e) {
-      console.warn("Falhou ao baixar:", p.url, e);
-      failures++;
-    }
-  }
-
-  label.textContent = original;
-  btn.disabled = false;
-
-  if (!entries.length) return toast("Não foi possível baixar as fotos agora.");
-
-  const zip = makeZip(entries);
-  saveBlob(zip, `${slugify(album?.name || "album")}.zip`);
-  toast(
-    failures
-      ? `Zip com ${entries.length} fotos. ${failures} não puderam ser baixadas.`
-      : `Zip pronto com ${entries.length} ${plural(entries.length, "foto", "fotos")}. 🤍`
-  );
-});
 
 boot();
 
