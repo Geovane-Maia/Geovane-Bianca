@@ -2,7 +2,7 @@ import { Store } from "./store.js?v=6";
 import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=6";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
-import { initMusic } from "./music.js?v=1";
+import { initMusic } from "./music.js?v=2";
 import { makeZip, saveBlob } from "./zip.js?v=1";
 
 const state = {
@@ -349,75 +349,6 @@ searchClear?.addEventListener("click", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Linha do tempo                                                     */
-/* ------------------------------------------------------------------ */
-let timelineLimit = 24;
-
-function renderTimeline() {
-  const box = $("#timeline");
-  if (!box) return;
-
-  // fotos com data primeiro (mais novas no topo); as sem data vão para o fim
-  const dated = state.photos
-    .filter((p) => p.takenOn)
-    .slice()
-    .sort((a, b) => (a.takenOn < b.takenOn ? 1 : a.takenOn > b.takenOn ? -1 : 0));
-  const undated = state.photos.filter((p) => !p.takenOn);
-  const list = dated.concat(undated);
-
-  $("#timelineEmpty").hidden = list.length > 0;
-  box.innerHTML = "";
-  box._list = list;
-  if (!list.length) return;
-
-  const shown = list.slice(0, timelineLimit);
-  const more = $("#timelineMore");
-  if (more) more.hidden = shown.length >= list.length;
-
-  const frag = document.createDocumentFragment();
-  let year = "";
-
-  shown.forEach((p, i) => {
-    const y = p.takenOn ? p.takenOn.slice(0, 4) : "sem-data";
-    if (y !== year) {
-      year = y;
-      const head = el("li", { class: "timeline__year" });
-      head.innerHTML = `<span>${p.takenOn ? escapeHtml(y) : "Sem data"}</span>`;
-      frag.appendChild(head);
-    }
-
-    const album = state.albums.find((a) => a.id === p.albumId);
-    const item = el("li", { class: "timeline__item" });
-    item.innerHTML = `
-      <button type="button" class="timeline__card" data-tl="${i}">
-        <span class="timeline__thumb"><img src="${p.thumbUrl || p.url}" alt="" loading="lazy" decoding="async" /></span>
-        <span class="timeline__body">
-          <span class="timeline__date">${p.takenOn ? escapeHtml(fmtDate(p.takenOn)) : "Sem data"}</span>
-          <span class="timeline__title">${escapeHtml(p.title || "Memória")}</span>
-          ${album ? `<span class="timeline__album">${escapeHtml(album.name)}</span>` : ""}
-        </span>
-      </button>`;
-    frag.appendChild(item);
-  });
-
-  box.appendChild(frag);
-  box.dataset.count = String(list.length);
-}
-
-$("#timelineMore")?.addEventListener("click", () => {
-  timelineLimit += 24;
-  renderTimeline();
-});
-
-$("#timeline")?.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-tl]");
-  if (!btn) return;
-  const list = $("#timeline")._list || [];
-  const index = Number(btn.dataset.tl);
-  if (list[index]) openLightbox(list, index);
-});
-
-/* ------------------------------------------------------------------ */
 /* Lightbox                                                           */
 /* ------------------------------------------------------------------ */
 const lb = $("#lightbox");
@@ -741,83 +672,13 @@ function paint() {
   renderAlbums();
   renderGrid($("#recentGrid"), state.photos.slice(0, 12));
   $("#recentEmpty").hidden = state.photos.length > 0;
-  renderTimeline();
   if (searchInput?.value.trim()) runSearch();
 
   renderFridge();
-  renderRetro();
   $("#cinemaStart").hidden = state.photos.length === 0;
 
   observeReveals();
 }
-
-/* ------------------------------------------------------------------ */
-/* Retrospectiva do ano                                               */
-/* ------------------------------------------------------------------ */
-function retroYears() {
-  return [...new Set(state.photos.map((p) => (p.takenOn || "").slice(0, 4)).filter(Boolean))]
-    .sort()
-    .reverse();
-}
-
-/** Escolhe até 9 fotos: uma por mês, dando preferência a quem tem história. */
-function retroSelection(list) {
-  const byMonth = new Map();
-  for (const p of list) {
-    const key = p.takenOn.slice(0, 7);
-    const cur = byMonth.get(key);
-    const score = (x) => (x.caption || x.title || "").length;
-    if (!cur || score(p) > score(cur)) byMonth.set(key, p);
-  }
-  return [...byMonth.values()].slice(0, 9);
-}
-
-function renderRetro() {
-  const sel = $("#retroYear");
-  const grid = $("#retroGrid");
-  if (!sel || !grid) return;
-
-  const years = retroYears();
-  const previous = sel.value;
-  sel.innerHTML = years.length
-    ? years.map((y) => `<option value="${y}">${y}</option>`).join("")
-    : '<option value="">—</option>';
-  if (years.includes(previous)) sel.value = previous;
-
-  if (!years.length) {
-    $("#retroTitle").textContent = "Nosso ano";
-    $("#retroStats").innerHTML = "";
-    grid.innerHTML = "";
-    $("#retroEmpty").hidden = false;
-    return;
-  }
-
-  const year = sel.value || years[0];
-  const list = state.photos.filter((p) => (p.takenOn || "").startsWith(year));
-  $("#retroTitle").textContent = `Retrospectiva ${year}`;
-  $("#retroEmpty").hidden = list.length > 0;
-
-  const days = new Set(list.map((p) => p.takenOn)).size;
-  const albums = new Set(list.map((p) => p.albumId)).size;
-  const months = new Set(list.map((p) => p.takenOn.slice(0, 7))).size;
-  const places = (state.settings.places || []).length;
-
-  const stats = [
-    [list.length, plural(list.length, "foto", "fotos")],
-    [months, plural(months, "mês com memória", "meses com memória")],
-    [albums, plural(albums, "álbum", "álbuns")],
-    [days, plural(days, "dia especial", "dias especiais")],
-    [places, plural(places, "lugar na geladeira", "lugares na geladeira")],
-  ];
-
-  $("#retroStats").innerHTML = stats
-    .map(([n, label]) => `<div class="retro__stat"><strong>${n}</strong><span>${label}</span></div>`)
-    .join("");
-
-  renderGrid(grid, retroSelection(list));
-}
-
-$("#retroYear")?.addEventListener("change", renderRetro);
 
 async function markLoggedIn() {
   try {
@@ -924,6 +785,7 @@ gateForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   // inicia a música aqui, ainda dentro do clique: o navegador libera o áudio
   if (!music) music = initMusic();
+  music.play();
   gateError.hidden = true;
   gateBtn.disabled = true;
   gateBtn.textContent = "Entrando…";

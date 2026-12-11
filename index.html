@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=26" />
+  <link rel="stylesheet" href="assets/css/style.css?v=27" />
 </head>
 <body class="gate-locked">
 
@@ -76,7 +76,6 @@
       <button type="button" class="nav__link" data-scroll="albuns">Álbuns</button>
       <button type="button" class="nav__link" data-scroll="viagens">Viagens</button>
       <button type="button" class="nav__link" data-scroll="memorias">Memórias</button>
-      <button type="button" class="nav__link nav__link--linha" data-scroll="linha">Linha do tempo</button>
       <a class="nav__link nav__link--admin" href="admin.html" title="Área do casal">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.3-9A5.4 5.4 0 0 1 12 6.4 5.4 5.4 0 0 1 21.3 12c-1.8 4.3-9.3 9-9.3 9z"/></svg>
         <span>Entrar</span>
@@ -190,40 +189,6 @@
       <div class="masonry" id="searchGrid" hidden></div>
       <p class="empty" id="recentEmpty" hidden>As primeiras memórias aparecerão aqui. ✨</p>
       <p class="empty" id="searchEmpty" hidden>Nenhuma memória encontrada. Tente outra palavra.</p>
-    </section>
-
-    <section class="section section--linha" id="linha">
-      <header class="section__head reveal">
-        <p class="eyebrow">O tempo</p>
-        <h2>Nossa linha do tempo</h2>
-        <p class="section__sub">As memórias em ordem, ano por ano.</p>
-      </header>
-      <ol class="timeline" id="timeline"></ol>
-      <button type="button" class="btn btn--ghost timeline__more" id="timelineMore" hidden>
-        Mostrar mais memórias
-      </button>
-      <p class="empty" id="timelineEmpty" hidden>As memórias aparecerão aqui. 🤍</p>
-    </section>
-
-    <section class="section section--retro" id="retro">
-      <header class="section__head reveal">
-        <p class="eyebrow">Retrospectiva</p>
-        <h2 id="retroTitle">Nosso ano</h2>
-        <p class="section__sub">As fotos que marcaram o ano e os números da nossa história.</p>
-      </header>
-
-      <div class="retro__controls">
-        <label class="retro__year">
-          <span>Ano</span>
-          <select id="retroYear"></select>
-        </label>
-      </div>
-
-      <div class="retro__stats" id="retroStats"></div>
-      <div class="masonry" id="retroGrid"></div>
-      <p class="empty" id="retroEmpty" hidden>
-        Ainda não há fotos com data neste ano. Preencha as datas na área do casal. 🤍
-      </p>
     </section>
   </main>
 
@@ -363,6 +328,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=27"></script>
+  <script type="module" src="assets/js/app.js?v=28"></script>
 </body>
 </html>

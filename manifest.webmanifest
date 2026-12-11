@@ -33,10 +33,6 @@
   ],
   "shortcuts": [
     {
-      "name": "Linha do tempo",
-      "url": "./index.html#linha"
-    },
-    {
       "name": "Área do casal",
       "url": "./admin.html"
     }

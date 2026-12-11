@@ -145,6 +145,10 @@ export function initMusic({ autoplay = true } = {}) {
 
   function bgSetPlaying(p) {
     bgMusic.playing = p;
+    if (p) {
+      userPaused = false;
+      disarmAutoplay();
+    }
     const btn = $("#bgMusic");
     const dock = document.querySelector("#musicDock");
     if (btn) {
@@ -183,8 +187,9 @@ export function initMusic({ autoplay = true } = {}) {
         bgMusic.mode = "song";
         bgSetPlaying(true);
       }).catch(() => {
-        bgMusic.audioFailed = true;
-        bgStartFallback();
+        // o navegador pediu um toque (ou o arquivo falhou): tenta de novo no
+        // primeiro toque, clique ou tecla em qualquer lugar da página
+        armAutoplay();
       });
     } else {
       bgMusic.mode = "song";
@@ -195,42 +200,41 @@ export function initMusic({ autoplay = true } = {}) {
   /* Ao abrir a página, tenta tocar sozinho. Se o navegador bloquear,
      a música começa no primeiro toque, clique ou tecla. */
   let autoplayArmed = false;
+  let userPaused = false;
+
+  function autoplayStart(e) {
+    if (bgMusic.playing || userPaused) return;
+    // os botões da música já tratam o próprio clique
+    if (e?.target?.closest?.("#musicDock, #cinemaMusic")) return;
+    if (bgMusic.audioFailed) bgStartFallback();
+    else bgPlayCurrent();
+  }
 
   function armAutoplay() {
     if (autoplayArmed) return;
     autoplayArmed = true;
-    const start = (e) => {
-      window.removeEventListener("pointerdown", start, true);
-      window.removeEventListener("keydown", start, true);
-      window.removeEventListener("touchstart", start, true);
-      autoplayArmed = false;
-      if (bgMusic.playing) return;
-      // os botões da música já tratam o próprio clique
-      if (e.target?.closest?.("#musicDock, #cinemaMusic")) return;
-      bgPlayCurrent();
-    };
-    window.addEventListener("pointerdown", start, true);
-    window.addEventListener("keydown", start, true);
-    window.addEventListener("touchstart", start, true);
+    window.addEventListener("pointerdown", autoplayStart, true);
+    window.addEventListener("keydown", autoplayStart, true);
+    window.addEventListener("touchstart", autoplayStart, true);
+  }
+
+  function disarmAutoplay() {
+    if (!autoplayArmed) return;
+    autoplayArmed = false;
+    window.removeEventListener("pointerdown", autoplayStart, true);
+    window.removeEventListener("keydown", autoplayStart, true);
+    window.removeEventListener("touchstart", autoplayStart, true);
   }
 
   function autoplayMusic() {
     if (bgMusic.playing) return;
-    bgAudio.volume = bgMusic.volume;
-    const p = bgAudio.play();
-    if (!p || typeof p.then !== "function") {
-      bgMusic.mode = "song";
-      bgSetPlaying(true);
-      return;
-    }
-    p.then(() => {
-      bgMusic.mode = "song";
-      bgSetPlaying(true);
-    }).catch(() => armAutoplay());
+    bgPlayCurrent();
+    armAutoplay();
   }
 
   function bgToggle() {
     if (bgMusic.playing) {
+      userPaused = true;
       if (bgMusic.mode === "song") bgAudio.pause();
       else if (bgMusic.ctx) bgMusic.ctx.suspend();
       bgSetPlaying(false);

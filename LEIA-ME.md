@@ -88,7 +88,6 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOi...";
 | Ver o álbum em modo cinema | botão **Modo cinema** na capa ou no topo de cada álbum |
 | Baixar o álbum inteiro | dentro do álbum → **Baixar álbum (.zip)** |
 | Comentar uma foto | clique na foto → campo **Comentários** embaixo da história |
-| Ver a retrospectiva do ano | seção **Retrospectiva** (escolha o ano na lista) |
 | Música de fundo | playlist "tocando agora" no canto inferior esquerdo: **⏮ anterior / play-pausa / ⏭ próxima**, **+** / **−** e slider de volume; encolhe ao rolar e some na foto em tela cheia |
 | Áudio leve | as 12 músicas foram recomprimidas em 96 kbps (56 MB → 34 MB); o site carrega só a música que está tocando |
 | Músicas da playlist (12) | Meu bem (Catedral) · Dois Corações (Melim) · Mais do que Imaginei (Catedral) · Se Eu Pudesse (Catedral) · Trevo (Anavitória) · Você Me Encantou Demais (Natiruts) · Segunda-Feira (Esteban Tavares) · Último Romance (Los Hermanos) · Outra Vida + Por Supuesto (Nossa Toca) · Tangerina (Tiago Iorc & DUDA BEAT) · Eu Te Devoro (Djavan) · In the Name of Love (Martin Garrix & Bebe Rexha) |
@@ -107,15 +106,10 @@ clique na miniatura desejada e salve. Se você excluir a foto usada como capa, o
 volta sozinho para a primeira foto; também é possível enviar uma imagem só para a capa
 ou remover a capa (voltando à primeira foto).
 
-### Busca e linha do tempo
+### Busca
 Na seção **Memórias** há um campo de busca. Ele procura no título, na história, no nome
 do álbum e na data — sem ligar para acentos ou maiúsculas. O resultado aparece na hora,
 com a contagem de memórias encontradas.
-
-A seção **Linha do tempo** mostra as fotos da mais nova para a mais antiga, separadas
-por ano. As fotos sem data ficam no fim, num grupo chamado **Sem data**. Clique numa
-memória para abrir a foto em tela cheia. Para a linha do tempo ficar completa, preencha
-as datas (uma a uma ou em massa, na aba **Fotos**).
 
 ### Compartilhar o site
 Ao colar o link do site no WhatsApp, Instagram ou Facebook, aparece um cartão com o
@@ -233,7 +227,7 @@ Geovane-Bianca/
 │     ├─ utils.js          ← utilidades (datas, imagens, etc.)
 │     ├─ places.js         ← países dos ímãs (nome, bandeira, continente)
 │     ├─ world.js          ← contorno dos continentes do mapa (gerado)
-│     ├─ app.js            ← site (galeria, cinema, geladeira, busca, retrospectiva)
+│     ├─ app.js            ← site (galeria, cinema, geladeira, busca)
 │     ├─ admin.js          ← painel administrativo
 │     ├─ music.js          ← player de música (site e painel)
 │     └─ zip.js            ← gera o .zip do álbum no navegador

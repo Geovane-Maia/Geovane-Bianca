@@ -1,7 +1,7 @@
 import { Store } from "./store.js?v=6";
 import { $, $$, el, escapeHtml, fmtDate, uid } from "./utils.js?v=6";
 import { COUNTRIES, countryByCode, flagEmoji } from "./places.js?v=1";
-import { initMusic } from "./music.js?v=1";
+import { initMusic } from "./music.js?v=2";
 
 // o player de música também funciona na área do casal (sem tocar sozinho)
 initMusic({ autoplay: false });

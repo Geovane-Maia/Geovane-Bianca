@@ -3,7 +3,7 @@
    - guarda a "casca" do site (HTML, CSS, JS, ícones)
    - guarda as fotos já vistas e as músicas já tocadas
    ============================================================ */
-const VERSION = "album-v2";
+const VERSION = "album-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 const MEDIA_CACHE = `${VERSION}-media`;
 const MAX_MEDIA = 160;
