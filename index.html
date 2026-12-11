@@ -12,9 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/style.css?v=21" />
+  <link rel="stylesheet" href="assets/css/style.css?v=23" />
 </head>
 <body>
+  <div class="scroll-progress" aria-hidden="true"><span id="scrollBar"></span></div>
+
   <!-- ░░ NAV ░░ -->
   <header class="nav" id="nav">
     <a class="nav__brand" href="#/" aria-label="Início">
@@ -101,6 +103,8 @@
       <div class="travel-map reveal" id="travelMap" hidden>
         <svg class="travel-map__canvas" viewBox="0 0 1000 500" role="img" aria-label="Mapa dos lugares que já visitamos">
           <path class="travel-map__land" id="mapLand" d="" />
+          <path class="travel-map__trail" id="mapTrailLine" d="" />
+          <path class="travel-map__trail travel-map__trail--dots" id="mapTrailDots" d="" />
           <g class="travel-map__pins" id="mapPins"></g>
         </svg>
       </div>
@@ -252,6 +256,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=21"></script>
+  <script type="module" src="assets/js/app.js?v=23"></script>
 </body>
 </html>

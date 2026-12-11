@@ -30,6 +30,14 @@ export function fmtDate(iso) {
   return `${d || 1} de ${MESES[m - 1]} de ${y}`;
 }
 
+/** "2018-05-12" -> "maio de 2018" */
+export function fmtMonth(iso) {
+  if (!iso) return "";
+  const [y, m] = String(iso).split("T")[0].split("-").map(Number);
+  if (!y || !m) return "";
+  return `${MESES[m - 1]} de ${y}`;
+}
+
 /** diferença em anos/meses/dias entre duas datas */
 export function diffYMD(startISO, now = new Date()) {
   const [y0, m0, d0] = String(startISO).split("-").map(Number);

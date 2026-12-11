@@ -1,5 +1,5 @@
 import { Store } from "./store.js?v=5";
-import { $, $$, el, escapeHtml, fmtDate, diffYMD, splitNames, initials } from "./utils.js?v=5";
+import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials } from "./utils.js?v=6";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
 
@@ -136,6 +136,16 @@ function parallaxHero() {
   heroBgEl.style.translate = `0 ${shift.toFixed(1)}px`;
 }
 
+/* linha dourada de progresso no topo */
+const scrollBar = $("#scrollBar");
+
+function scrollProgress() {
+  if (!scrollBar) return;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+  scrollBar.style.transform = `scaleX(${p.toFixed(4)})`;
+}
+
 window.addEventListener(
   "scroll",
   () => {
@@ -144,10 +154,14 @@ window.addEventListener(
     requestAnimationFrame(() => {
       parallaxQueued = false;
       parallaxHero();
+      scrollProgress();
     });
   },
   { passive: true }
 );
+
+window.addEventListener("resize", scrollProgress, { passive: true });
+scrollProgress();
 
 /* ------------------------------------------------------------------ */
 /* Álbuns                                                             */
@@ -228,10 +242,26 @@ function photoTile(photo, index, list) {
   return fig;
 }
 
+/* Agrupa as fotos por mês (etiqueta fina entre os grupos). */
 function renderGrid(container, list) {
   container.innerHTML = "";
   const frag = document.createDocumentFragment();
-  list.forEach((p, i) => frag.appendChild(photoTile(p, i, list)));
+
+  const keys = new Set(list.map((p) => (p.takenOn || "").slice(0, 7)));
+  const showHeads = list.length >= 4 && keys.size > 1;
+  let lastKey = null;
+
+  list.forEach((p, i) => {
+    const key = (p.takenOn || "").slice(0, 7);
+    if (showHeads && key !== lastKey) {
+      const head = el("div", { class: "month-head" });
+      head.innerHTML = `<span>${escapeHtml(fmtMonth(p.takenOn) || "Sem data")}</span>`;
+      frag.appendChild(head);
+      lastKey = key;
+    }
+    frag.appendChild(photoTile(p, i, list));
+  });
+
   container.appendChild(frag);
 }
 
@@ -259,6 +289,10 @@ function updateLightbox() {
   const img = $("#lbImg");
   img.src = p.url;
   img.alt = p.title || "Foto do casal";
+  // reinicia o zoom lento a cada troca de foto
+  img.style.animation = "none";
+  void img.offsetWidth;
+  img.style.animation = "";
   $("#lbTitle").textContent = p.title || "";
   $("#lbDate").textContent = p.takenOn ? fmtDate(p.takenOn) : "";
   const story = p.caption || "";
@@ -456,6 +490,8 @@ const io = "IntersectionObserver" in window
       (entries) => entries.forEach((en) => {
         if (en.isIntersecting) {
           en.target.classList.add("is-in");
+          // o rastro do mapa se desenha quando a seção aparece
+          if (en.target.id === "travelMap") en.target.classList.add("is-drawn");
           io.unobserve(en.target);
         }
       }),
@@ -640,6 +676,7 @@ function renderMap(places) {
   }
 
   const out = [];
+  const posById = new Map();
   for (const { country, list } of groups.values()) {
     const [x0, y0] = projectPoint(country.lat, country.lng);
     list.forEach((p, i) => {
@@ -652,6 +689,7 @@ function renderMap(places) {
       }
       const cx = x.toFixed(1);
       const cy = y.toFixed(1);
+      posById.set(p.id, [Number(cx), Number(cy)]);
       out.push(
         `<g class="map-pin"><circle class="map-pin__halo" cx="${cx}" cy="${cy}" r="8.5"/>` +
           `<circle class="map-pin__dot" cx="${cx}" cy="${cy}" r="3.4"/>` +
@@ -660,6 +698,36 @@ function renderMap(places) {
     });
   }
   pins.innerHTML = out.join("");
+
+  // rastro: liga os ímãs na ordem em que foram adicionados
+  const line = $("#mapTrailLine");
+  const dots = $("#mapTrailDots");
+  const pts = places.map((p) => posById.get(p.id)).filter(Boolean);
+  const d =
+    pts.length > 1
+      ? pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")
+      : "";
+  if (line && dots) {
+    line.setAttribute("d", d);
+    dots.setAttribute("d", d);
+    const map = $("#travelMap");
+    map?.classList.remove("is-drawn");
+    if (d) {
+      const len = line.getTotalLength();
+      line.style.strokeDasharray = String(len);
+      // o comprimento vai numa variável: o CSS anima o offset até zero
+      line.style.transition = "none";
+      line.style.setProperty("--len", String(len));
+      void line.getBoundingClientRect();
+      line.style.transition = "";
+      // se a seção já está na tela, desenha agora (senão o reveal desenha)
+      if (map?.classList.contains("is-in")) {
+        requestAnimationFrame(() => map.classList.add("is-drawn"));
+      }
+    } else {
+      line.style.removeProperty("--len");
+    }
+  }
 }
 
 function renderFridge() {

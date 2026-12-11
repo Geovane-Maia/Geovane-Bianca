@@ -325,7 +325,10 @@ h1, h2, h3 {
   overflow: hidden;
   background: var(--sand);
   aspect-ratio: 4 / 5;
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    0 1px 2px rgba(55, 47, 42, 0.1),
+    0 26px 46px -30px rgba(55, 47, 42, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
   isolation: isolate;
   transition: transform 0.55s var(--ease), box-shadow 0.55s var(--ease);
 }
@@ -545,7 +548,12 @@ h1, h2, h3 {
   border-radius: 10px;
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
   object-fit: contain;
-  animation: pop 0.35s var(--ease) both;
+  animation: pop 0.35s var(--ease) both, lbZoom 11s 0.35s ease-out forwards;
+}
+
+@keyframes lbZoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
 }
 
 @keyframes pop {
@@ -1058,7 +1066,15 @@ body.lb-open .music-dock {
 .magnet:hover {
   transform: rotate(0deg) translateY(-6px) scale(1.02);
   box-shadow: 0 22px 30px -16px rgba(55, 47, 42, 0.45);
+  animation: magnetSway 1.05s var(--ease);
   z-index: 2;
+}
+
+@keyframes magnetSway {
+  0% { transform: rotate(var(--tilt, 0deg)) translateY(0) scale(1); }
+  30% { transform: rotate(calc(var(--tilt, 0deg) + 2.4deg)) translateY(-3px) scale(1.01); }
+  62% { transform: rotate(calc(var(--tilt, 0deg) - 1.6deg)) translateY(-7px) scale(1.02); }
+  100% { transform: rotate(0deg) translateY(-6px) scale(1.02); }
 }
 
 .magnet__cap {
@@ -1135,7 +1151,9 @@ body.lb-open .music-dock {
   position: fixed;
   inset: 0;
   z-index: 150;
-  background: #0a0704;
+  background:
+    radial-gradient(52% 42% at 50% 46%, rgba(74, 52, 30, 0.5), transparent 72%),
+    radial-gradient(120% 95% at 50% 50%, #140d07 0%, #0a0704 58%, #050302 100%);
   color: #fff;
   display: flex;
   align-items: center;
@@ -1150,6 +1168,28 @@ body.lb-open .music-dock {
   margin: 0;
   display: grid;
   place-items: center;
+}
+
+/* luz suave atrás da foto */
+.cinema__stage::before {
+  content: "";
+  position: absolute;
+  width: min(78vw, 1100px);
+  aspect-ratio: 3 / 2;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 180, 0.14), transparent 72%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+
+/* foco de luz: cantos mais escuros */
+.cinema::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(70% 60% at 50% 48%, transparent 48%, rgba(0, 0, 0, 0.58) 100%);
 }
 
 .cinema__stage img {
@@ -1400,6 +1440,108 @@ body::before {
 /* a capa se move em paralaxe (o JS escreve em translate) */
 .hero__bg { will-change: translate; }
 
+/* linha dourada de progresso no topo */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.scroll-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #dcc494, #b99a5f);
+  will-change: transform;
+}
+
+/* traço fino que se desenha sob os nomes da capa */
+.hero__names { position: relative; }
+
+.hero__names::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -0.2em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(220, 196, 148, 0.8), transparent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: drawLine 1.5s 1s var(--ease) forwards;
+}
+
+@keyframes drawLine {
+  to { transform: scaleX(1); }
+}
+
+/* textura de papel sobre as capas dos álbuns */
+.album-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23p)'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+/* etiqueta de mês entre os grupos de fotos */
+.month-head {
+  column-span: all;
+  break-inside: avoid;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 14px;
+  font-size: 0.68rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.month-head::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line);
+}
+
+/* rastro dourado do mapa */
+.travel-map__trail {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+#mapTrailLine {
+  opacity: 0.35;
+  stroke-dashoffset: var(--len, 0);
+  transition: stroke-dashoffset 2.2s var(--ease);
+}
+
+#mapTrailDots {
+  stroke-width: 2.4;
+  stroke-dasharray: 1 7;
+  opacity: 0;
+  transition: opacity 0.9s ease 1.5s;
+}
+
+.travel-map.is-drawn #mapTrailLine { stroke-dashoffset: 0; }
+.travel-map.is-drawn #mapTrailDots { opacity: 0.9; }
+
 /* ---------------- Responsivo ---------------- */
 @media (max-width: 860px) {
   .nav__link--admin span { display: none; }
@@ -1447,6 +1589,9 @@ body::before {
   .fridge__board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
   .magnet__name { font-size: 0.95rem; }
   .magnet__note { font-size: 0.68rem; }
+
+  .hero__names::after { left: 22%; right: 22%; bottom: -0.1em; }
+  .month-head { font-size: 0.6rem; letter-spacing: 0.18em; }
 
   .cinema__caption { left: 20px; bottom: 108px; max-width: calc(100vw - 40px); }
   .cinema__bar { bottom: 14px; gap: 7px; padding: 7px 9px; }
