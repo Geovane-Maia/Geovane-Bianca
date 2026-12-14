@@ -20,3 +20,6 @@ npm-debug.log*
 dist/
 *.zip
 *.log
+
+# Cópias locais (não subir para o git)
+backup-drive/
