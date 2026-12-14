@@ -1737,3 +1737,13 @@ body::before {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/* aviso de carregamento (some quando as fotos chegam) */
+.loading-note {
+  margin: 2.5rem auto 0;
+  padding: 0 1.25rem;
+  text-align: center;
+  font-size: 0.92rem;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}

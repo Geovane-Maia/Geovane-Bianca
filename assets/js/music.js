@@ -1,7 +1,27 @@
 /* ============================================================
    Música de fundo — usada no site e na área do casal
    ============================================================ */
-import { $ } from "./utils.js?v=6";
+import { $ } from "./utils.js?v=7";
+
+// Guarda a faixa e o volume escolhidos, para o próximo acesso começar igual.
+const MEMO_FAIXA = "album-musica-faixa";
+const MEMO_VOLUME = "album-musica-volume";
+
+function lerPref(chave) {
+  try {
+    return localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
+}
+
+function salvarPref(chave, valor) {
+  try {
+    localStorage.setItem(chave, String(valor));
+  } catch {
+    /* modo privado do navegador: só não guarda */
+  }
+}
 
 const TRACKS = [
   { title: "Meu bem", artist: "Banda Catedral", src: "assets/audio/meu-bem.mp3" },
@@ -89,13 +109,19 @@ export function initMusic({ autoplay = true } = {}) {
   const bgAudio = document.querySelector("#bgAudio");
   if (!bgAudio) return { play() {}, toggle() {}, isPlaying: () => false };
 
-  let bgTrackIndex = 0;
+  let bgTrackIndex = (() => {
+    const n = Number(lerPref(MEMO_FAIXA));
+    return Number.isInteger(n) && n >= 0 && n < TRACKS.length ? n : 0;
+  })();
 
   const bgMusic = {
     ctx: null,
     master: null,
     playing: false,
-    volume: 0.35,
+    volume: (() => {
+      const v = Number(lerPref(MEMO_VOLUME));
+      return Number.isFinite(v) && v >= 0.02 && v <= 1 ? v : 0.35;
+    })(),
     mode: null,
     audioFailed: false,
     timer: null,
@@ -263,6 +289,7 @@ export function initMusic({ autoplay = true } = {}) {
     bgAudio.src = TRACKS[bgTrackIndex].src;
     bgAudio.load();
     bgRenderTrack();
+    salvarPref(MEMO_FAIXA, bgTrackIndex);
   }
 
   function bgNext(play) {
@@ -289,6 +316,7 @@ export function initMusic({ autoplay = true } = {}) {
   function bgSetVolume(v) {
     bgMusic.volume = Math.min(1, Math.max(0.02, v));
     bgApplyVolume();
+    salvarPref(MEMO_VOLUME, bgMusic.volume);
   }
 
   bgSetPlaying(false);

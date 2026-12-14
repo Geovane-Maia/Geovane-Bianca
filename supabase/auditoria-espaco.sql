@@ -1,12 +1,22 @@
 -- ============================================================
 --  AUDITORIA DE ESPAÇO DO ÁLBUM
---  Cole este arquivo no SQL Editor do Supabase e rode.
 --  Tudo aqui é só LEITURA (SELECT). Nada é apagado.
+--
+--  COMO RODAR (leva 2 minutos):
+--   1. Abra https://supabase.com/dashboard e entre na conta do casal.
+--   2. Escolha o projeto do álbum.
+--   3. No menu da esquerda, clique em "SQL Editor".
+--   4. Clique em "New query", cole TODO este arquivo e clique em "Run".
+--   5. Vai aparecer um resultado por seção do arquivo.
+--      O mais importante é o da seção 2 (sobras do bucket).
+--   6. Copie o resultado da seção 2 e me mande. Eu digo o que apagar.
+--
+--  Não precisa apagar nada agora. Só olhar.
 --
 --  O que ele mostra:
 --   0. Espaço total do bucket "memorias"
 --   1. Espaço usado por álbum (fotos grandes + miniaturas + capas)
---   2. Arquivos no bucket que NÃO estão ligados a nenhuma foto
+--   2. Arquivos no bucket que NÃO estão ligados a nenhuma foto  <- mais importante
 --   3. Fotos sem álbum e fotos sem arquivo no bucket
 --   4. Possíveis duplicadas (mesmo conteúdo, mesma imagem repetida)
 --   5. Álbuns vazios

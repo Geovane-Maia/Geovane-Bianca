@@ -96,9 +96,11 @@ export function reorder(list, id, newIndex) {
 
 /** Redimensiona/comprime a imagem no navegador antes de enviar.
  *  Mantém o arquivo original quando ele já é leve (melhor qualidade possível). */
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+// Acima disso, a foto é recomprimida mesmo que já esteja no tamanho certo.
+// Mantém o álbum leve, sem diferença visível na tela.
+const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024;
 
-export async function prepareImage(file, maxSide = 3200, quality = 0.94) {
+export async function prepareImage(file, maxSide = 2400, quality = 0.88) {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) {
     const url = URL.createObjectURL(file);

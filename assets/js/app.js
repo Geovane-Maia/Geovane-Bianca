@@ -1,8 +1,8 @@
-import { Store } from "./store.js?v=8";
-import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=6";
+import { Store } from "./store.js?v=9";
+import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=7";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
-import { initMusic } from "./music.js?v=3";
+import { initMusic } from "./music.js?v=4";
 import { makeZip, saveBlob } from "./zip.js?v=1";
 
 const state = {
@@ -598,6 +598,7 @@ function paint() {
   state.photos.forEach((p) => state.counts.set(p.albumId, (state.counts.get(p.albumId) || 0) + 1));
 
   renderAlbums();
+  $("#loadingNote")?.remove();
   renderGrid($("#recentGrid"), state.photos.slice(0, 12));
   $("#recentEmpty").hidden = state.photos.length > 0;
   if (searchInput?.value.trim()) runSearch();
