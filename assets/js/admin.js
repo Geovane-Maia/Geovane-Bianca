@@ -2,7 +2,7 @@ import { Store } from "./store.js?v=8";
 import { $, $$, el, escapeHtml, fmtDate, uid, slugify } from "./utils.js?v=6";
 import { makeZip, saveBlob } from "./zip.js?v=1";
 import { COUNTRIES, countryByCode, flagEmoji } from "./places.js?v=1";
-import { initMusic } from "./music.js?v=2";
+import { initMusic } from "./music.js?v=3";
 
 // o player de música também funciona na área do casal (sem tocar sozinho)
 initMusic({ autoplay: false });

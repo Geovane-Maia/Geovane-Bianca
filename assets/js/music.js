@@ -6,6 +6,7 @@ import { $ } from "./utils.js?v=6";
 const TRACKS = [
   { title: "Meu bem", artist: "Banda Catedral", src: "assets/audio/meu-bem.mp3" },
   { title: "Dois Corações", artist: "Melim", src: "assets/audio/dois-coracoes.mp3" },
+  { title: "Velha Infância", artist: "Melim (Tribalistas)", src: "assets/audio/velha-infancia.mp3" },
   { title: "Mais do que Imaginei", artist: "Banda Catedral", src: "assets/audio/mais-do-que-imaginei.mp3" },
   { title: "Se Eu Pudesse", artist: "Banda Catedral", src: "assets/audio/se-eu-pudesse.mp3" },
   { title: "Trevo (Tu)", artist: "Anavitória", src: "assets/audio/trevo.mp3" },
@@ -255,6 +256,8 @@ export function initMusic({ autoplay = true } = {}) {
     if (artist) artist.textContent = tr.artist;
   }
 
+  let bgErros = 0;
+
   function bgLoadTrack(i) {
     bgTrackIndex = ((i % TRACKS.length) + TRACKS.length) % TRACKS.length;
     bgAudio.src = TRACKS[bgTrackIndex].src;
@@ -293,6 +296,14 @@ export function initMusic({ autoplay = true } = {}) {
   $("#bgNext")?.addEventListener("click", () => bgNext(bgMusic.playing));
   $("#bgPrev")?.addEventListener("click", () => bgPrev());
   bgAudio.addEventListener("ended", () => bgNext(true));
+  // se o arquivo de uma música faltar, pula para a próxima em vez de travar
+  bgAudio.addEventListener("error", () => {
+    if (!bgAudio.getAttribute("src")) return;
+    if (bgErros > TRACKS.length) return;
+    bgErros += 1;
+    bgNext(bgMusic.playing);
+  });
+  bgAudio.addEventListener("playing", () => { bgErros = 0; });
   bgRenderTrack();
 
   $("#bgVolRange")?.addEventListener("input", (e) => bgSetVolume(Number(e.target.value) / 100));
