@@ -332,7 +332,11 @@ export function initMusic({ autoplay = true } = {}) {
     bgNext(bgMusic.playing);
   });
   bgAudio.addEventListener("playing", () => { bgErros = 0; });
+  // começa na faixa e no volume que o casal escolheu da última vez
+  bgAudio.src = TRACKS[bgTrackIndex].src;
+  bgAudio.load();
   bgRenderTrack();
+  bgApplyVolume();
 
   $("#bgVolRange")?.addEventListener("input", (e) => bgSetVolume(Number(e.target.value) / 100));
   $("#bgVolUp")?.addEventListener("click", () => bgSetVolume(bgMusic.volume * 1.25));

@@ -2,7 +2,7 @@ import { Store } from "./store.js?v=9";
 import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=7";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
-import { initMusic } from "./music.js?v=4";
+import { initMusic } from "./music.js?v=5";
 import { makeZip, saveBlob } from "./zip.js?v=1";
 
 const state = {
