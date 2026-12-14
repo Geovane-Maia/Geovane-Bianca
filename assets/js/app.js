@@ -382,10 +382,10 @@ function updateLightbox() {
   $("#lbStory").textContent = story;
   // letra capitular só em histórias longas, para não ficar estranho em legendas curtas
   $("#lbStory").classList.toggle("has-dropcap", story.trim().length > 90);
-  $("#lbCount").textContent = `${state.index + 1} / ${state.gallery.length}`;
+  const many = state.gallery.length > 1;
+  $("#lbCount").textContent = many ? `${state.index + 1} / ${state.gallery.length}` : "";
   zoomReset();
 
-  const many = state.gallery.length > 1;
   $("#lbPrev").style.visibility = many ? "visible" : "hidden";
   $("#lbNext").style.visibility = many ? "visible" : "hidden";
 
@@ -767,11 +767,14 @@ function magnetHtml(p, i) {
   const photo = state.photos.find((x) => x.id === p.photoId);
   const img = photo ? photo.thumbUrl || photo.url : p.photoUrl || "";
   const tilt = [-2.4, 1.8, -1.2, 2.6, -2, 1.3][i % 6];
+  const name = escapeHtml(p.name);
   const open = photo
-    ? `type="button" data-magnet-photo="${photo.id}" aria-label="Abrir a foto de ${escapeHtml(p.name)}"`
-    : "";
-  const tag = photo ? "button" : "div";
-  return `<${tag} class="magnet${photo ? " magnet--photo" : ""}" data-place-id="${p.id}" style="--tilt:${tilt}deg" ${open}>
+    ? `type="button" data-magnet-photo="${photo.id}" aria-label="Abrir a foto de ${name}"`
+    : p.photoUrl
+      ? `type="button" data-magnet-url="${escapeHtml(p.photoUrl)}" data-magnet-name="${name}" aria-label="Abrir a foto de ${name}"`
+      : "";
+  const tag = photo || p.photoUrl ? "button" : "div";
+  return `<${tag} class="magnet${photo || p.photoUrl ? " magnet--photo" : ""}" data-place-id="${p.id}" style="--tilt:${tilt}deg" ${open}>
     <span class="magnet__cap" aria-hidden="true"></span>
     <span class="magnet__media">
       ${
@@ -1007,13 +1010,17 @@ function watchFridge() {
 }
 
 $("#magnetBoard")?.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-magnet-photo]");
+  const btn = e.target.closest("[data-magnet-photo], [data-magnet-url]");
   if (!btn) return;
-  const p = state.photos.find((x) => x.id === btn.dataset.magnetPhoto);
-  if (!p) return;
-  const photos = state.photos.filter((x) => x.albumId === p.albumId);
-  const index = photos.findIndex((x) => x.id === p.id);
-  if (index >= 0) openLightbox(photos, index);
+  // abre só a foto do ímã (sem a lista do álbum inteiro)
+  if (btn.dataset.magnetPhoto) {
+    const p = state.photos.find((x) => x.id === btn.dataset.magnetPhoto);
+    if (p) openLightbox([p], 0);
+    return;
+  }
+  if (btn.dataset.magnetUrl) {
+    openLightbox([{ id: "magnet", url: btn.dataset.magnetUrl, title: btn.dataset.magnetName || "" }], 0);
+  }
 });
 
 /* ------------------------------------------------------------------ */
