@@ -95,12 +95,15 @@ export function reorder(list, id, newIndex) {
 }
 
 /** Redimensiona/comprime a imagem no navegador antes de enviar.
- *  Mantém o arquivo original quando ele já é leve (melhor qualidade possível). */
+ *  Com maxSide = Infinity, a foto vai SEM alteração: arquivo original,
+ *  sem limite de tamanho nem de dimensão (qualidade máxima). */
 // Acima disso, a foto é recomprimida mesmo que já esteja no tamanho certo.
-// Mantém o álbum leve, sem diferença visível na tela.
+// Usado só nas miniaturas (prévia da grade), que precisam ser leves.
 const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024;
+const KEEPABLE = ["image/jpeg", "image/png", "image/webp"];
 
 export async function prepareImage(file, maxSide = 2400, quality = 0.88) {
+  const semLimite = !Number.isFinite(maxSide);
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) {
     const url = URL.createObjectURL(file);
@@ -110,7 +113,7 @@ export async function prepareImage(file, maxSide = 2400, quality = 0.88) {
       i.onerror = rej;
       i.src = url;
     });
-    const blob = await drawScaled(img, maxSide, quality);
+    const blob = await drawScaled(img, semLimite ? Infinity : maxSide, quality);
     URL.revokeObjectURL(url);
     return { blob, width: img.naturalWidth, height: img.naturalHeight };
   }
@@ -118,10 +121,16 @@ export async function prepareImage(file, maxSide = 2400, quality = 0.88) {
   const w = bitmap.width;
   const h = bitmap.height;
   const type = (file.type || "").toLowerCase();
-  const keepable = ["image/jpeg", "image/png", "image/webp"].includes(type);
+  const keepable = KEEPABLE.includes(type);
 
-  // Se a foto já está dentro do limite, enviamos o arquivo original sem recodificar.
-  if (maxSide >= Math.max(w, h) && file.size <= MAX_UPLOAD_BYTES && keepable) {
+  // Sem limite (fotos, capas e foto do topo): envia o arquivo original, do jeito que saiu da câmera.
+  if (keepable && semLimite) {
+    bitmap.close?.();
+    return { blob: file, width: w, height: h, original: true };
+  }
+
+  // Miniatura: mantém o original quando ele já é leve e pequeno.
+  if (keepable && maxSide >= Math.max(w, h) && file.size <= MAX_UPLOAD_BYTES) {
     bitmap.close?.();
     return { blob: file, width: w, height: h, original: true };
   }

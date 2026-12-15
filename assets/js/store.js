@@ -4,7 +4,7 @@
    - IndexedDB (local) como fallback / modo demonstração
    ============================================================ */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, LOCAL_PASS } from "./config.js?v=4";
-import { prepareImage, uid } from "./utils.js?v=7";
+import { prepareImage, uid } from "./utils.js?v=8";
 
 const DEFAULT_SETTINGS = {
   names: "Geovane & Bianca",
@@ -170,7 +170,7 @@ const LocalBackend = {
       heroCache.key = "";
       return this.saveSettings({ heroUrl: "", heroPath: "" });
     }
-    const { blob } = await prepareImage(file, 2400, 0.9);
+    const { blob } = await prepareImage(file, Infinity);
     if (heroCache.url) URL.revokeObjectURL(heroCache.url);
     heroCache.url = URL.createObjectURL(blob);
     heroCache.key = "hero";
@@ -238,7 +238,7 @@ const LocalBackend = {
       sortOrder: all.length, createdAt: new Date().toISOString(),
     };
     if (coverFile) {
-      const { blob } = await prepareImage(coverFile, 1600, 0.88);
+      const { blob } = await prepareImage(coverFile, Infinity);
       rec.coverBlob = blob;
     }
     await idbPut("albums", rec);
@@ -257,7 +257,7 @@ const LocalBackend = {
       const u = urlCache.get("cover:" + id);
       if (u) { URL.revokeObjectURL(u); urlCache.delete("cover:" + id); }
     } else if (coverFile) {
-      const { blob } = await prepareImage(coverFile, 1600, 0.88);
+      const { blob } = await prepareImage(coverFile, Infinity);
       rec.coverBlob = blob;
       delete rec.coverPhotoId;
       const u = urlCache.get("cover:" + id);
@@ -286,7 +286,7 @@ const LocalBackend = {
   },
 
   async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
-    const { blob, width, height } = await prepareImage(file, 2400, 0.88);
+    const { blob, width, height } = await prepareImage(file, Infinity);
     const thumb = await prepareImage(file, 900, 0.82);
     const rec = {
       id: uid(), albumId, title: title.trim(), caption: caption.trim(), takenOn,
@@ -497,7 +497,7 @@ function makeSupabaseBackend(client) {
         return next;
       }
 
-      const { blob } = await prepareImage(file, 2400, 0.9);
+      const { blob } = await prepareImage(file, Infinity);
       const path = `capa/hero-${uid()}.jpg`;
       const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || "image/jpeg" });
       if (up.error) throw up.error;
@@ -537,7 +537,7 @@ function makeSupabaseBackend(client) {
     async createAlbum({ name, description = "", coverFile = null }) {
       let cover_url = "", cover_path = "";
       if (coverFile) {
-        const { blob } = await prepareImage(coverFile, 1600, 0.88);
+        const { blob } = await prepareImage(coverFile, Infinity);
         cover_path = `capas/${uid()}.jpg`;
         const up = await client.storage.from(BUCKET).upload(cover_path, blob, { contentType: blob.type || "image/jpeg" });
         if (up.error) throw up.error;
@@ -565,7 +565,7 @@ function makeSupabaseBackend(client) {
         upd.cover_url = "";
         upd.cover_path = "";
       } else if (coverFile) {
-        const { blob } = await prepareImage(coverFile, 1600, 0.88);
+        const { blob } = await prepareImage(coverFile, Infinity);
         const path = `capas/${uid()}.jpg`;
         const up = await client.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || "image/jpeg" });
         if (up.error) throw up.error;
@@ -636,10 +636,11 @@ function makeSupabaseBackend(client) {
     },
 
     async createPhoto({ albumId, file, title = "", caption = "", takenOn = "" }) {
-      const { blob, width, height } = await prepareImage(file, 2400, 0.88);
+      const { blob, width, height } = await prepareImage(file, Infinity);
       const thumb = await prepareImage(file, 900, 0.82);
       const base = `${albumId}/${uid()}`;
-      const storage_path = `${base}.jpg`;
+      const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+      const storage_path = `${base}.${ext}`;
       const thumb_path = `${base}_t.jpg`;
 
       const u1 = await client.storage.from(BUCKET).upload(storage_path, blob, { contentType: blob.type || "image/jpeg" });

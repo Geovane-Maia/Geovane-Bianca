@@ -1,5 +1,5 @@
-import { Store } from "./store.js?v=9";
-import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=7";
+import { Store } from "./store.js?v=10";
+import { $, $$, el, escapeHtml, fmtDate, fmtMonth, diffYMD, splitNames, initials, slugify } from "./utils.js?v=8";
 import { countryByCode, flagEmoji } from "./places.js?v=1";
 import { WORLD_LAND } from "./world.js?v=1";
 import { initMusic } from "./music.js?v=5";
